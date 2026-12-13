@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070709" />
+  <title>ak4sh1a // profile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="bg-dot-grid" aria-hidden="true"></div>
+  <div class="cursor-spotlight" id="cursorSpotlight" aria-hidden="true"></div>
+
+  <main class="bento-wrapper">
+    <section class="bento-grid" id="bentoGrid" aria-label="ak4sh1a Bento Profile">
+
+      <!-- 1. IDENTITY & DUAL PERSONA SWITCHER -->
+      <article class="bento-card card-identity" data-modal="identity" tabindex="0" role="button" aria-label="Open Identity Details">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <span class="status-dot" aria-hidden="true"></span>
+            IDENTITY
+          </span>
+          <div class="persona-switch" role="group" aria-label="Switch Persona">
+            <button
+              type="button"
+              class="persona-tab is-active"
+              data-persona-btn="main"
+              data-name="ak4sh1a"
+              data-avatar="assets/av3.png"
+              data-sub="HUST K70 • Materials Engineering">
+              ak4sh1a
+            </button>
+            <button
+              type="button"
+              class="persona-tab"
+              data-persona-btn="alt"
+              data-name="acacya*3.1415...cyann"
+              data-avatar="assets/acacyacyacyacyacyacyacyacyacyann.jpg"
+              data-sub="Alt Persona • Late Night &amp; Creative">
+              alt
+            </button>
+          </div>
+        </div>
+
+        <div class="identity-hero">
+          <div class="avatar-frame">
+            <img src="assets/av3.png" alt="ak4sh1a avatar" id="activeAvatarImg" />
+            <span class="avatar-fallback" id="avatarFallback" aria-hidden="true">A</span>
+          </div>
+          <div class="identity-meta">
+            <h1 class="brand-name" id="scrambleTitle" data-text="ak4sh1a">ak4sh1a</h1>
+            <p class="brand-sub" id="activePersonaSub">HUST K70 • Materials Engineering</p>
+          </div>
+        </div>
+
+        <div class="identity-footer">
+          <span class="pill-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Hai Duong, Hanoi
+          </span>
+          <span class="pill-badge mono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span id="liveClock">--:--</span>&nbsp;GMT+7
+          </span>
+        </div>
+      </article>
+
+      <!-- 2. MY ARSENAL -->
+      <article class="bento-card card-arsenal" data-modal="arsenal" tabindex="0" role="button" aria-label="Open My Arsenal">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            MY ARSENAL
+          </span>
+          <span class="expand-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </span>
+        </div>
+        <div>
+          <h2 class="card-title">Daily Rig &amp; Peripherals</h2>
+          <div class="gear-pills">
+            <span class="spec-chip">MSI Katana 15 B13V</span>
+            <span class="spec-chip">ASUS TUF 200Hz</span>
+            <span class="spec-chip">Redragon M61 SE</span>
+            <span class="spec-chip">Attack Shark R1</span>
+            <span class="spec-chip">KZ Castor Pro</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. CONTACT -->
+      <article class="bento-card card-contact" data-modal="contact" tabindex="0" role="button" aria-label="Open Contact and Socials">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            CONTACT
+          </span>
+          <span class="expand-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </span>
+        </div>
+        <div class="contact-preview">
+          <button type="button" class="quick-copy-btn" data-copy-email data-u="luckydragon2208" data-d="gmail.com">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy Email
+          </button>
+          <span class="social-count">4 Socials</span>
+        </div>
+      </article>
+
+      <!-- 4. INTERESTS -->
+      <article class="bento-card card-interests" data-modal="interests" tabindex="0" role="button" aria-label="Open Interests">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            INTERESTS
+          </span>
+          <span class="expand-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </span>
+        </div>
+        <p class="card-desc">Chess.com • Hako (Docln) • SoundCloud</p>
+      </article>
+
+      <!-- 5. COMPETITIVE -->
+      <article class="bento-card card-competitive" data-modal="competitive" tabindex="0" role="button" aria-label="Open Competitive Stats">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            COMPETITIVE
+          </span>
+          <span class="expand-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </span>
+        </div>
+        <div class="comp-preview">
+          <h2 class="card-title">CS2 • Valorant</h2>
+          <p class="mono accent-text">1.2 Sens @ 800 DPI</p>
+        </div>
+      </article>
+
+      <!-- 6. RESERVED SLOT -->
+      <article class="bento-card card-slot" aria-label="Reserved Slot">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            SLOT 06
+          </span>
+        </div>
+        <div class="slot-preview">
+          <p class="mono muted">COMING SOON</p>
+        </div>
+      </article>
+
+      <!-- 7. AIM TRAINER MINI (GRIDSHOT) -->
+      <article class="bento-card card-aim" data-modal="aim" tabindex="0" role="button" aria-label="Open Aim Trainer Mini">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="card-top">
+          <span class="card-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+            AIM LAB
+          </span>
+          <span class="expand-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </span>
+        </div>
+        <div class="aim-preview">
+          <h2 class="card-title">Gridshot Mini</h2>
+          <p class="mono accent-text" id="aimCardBest">Best: -- hits</p>
+        </div>
+      </article>
+
+      <!-- 8. MY SECRET -->
+      <article class="bento-card card-secret" data-modal="secret" tabindex="0" role="button" aria-label="My Secret">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="secret-center">
+          <div class="lock-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h2 class="secret-title">My Secret</h2>
+        </div>
+      </article>
+
+      <!-- 9. HORIZONTAL MUSIC PLAYER BAR -->
+      <article class="bento-card card-player" aria-label="Music Player Bar">
+        <div class="card-glow" aria-hidden="true"></div>
+        <div class="player-bar-inner">
+          <button type="button" class="mini-disc-btn" data-modal="audio" id="openVinylModalBtn" title="Open Vinyl Deck" aria-label="Open Vinyl Deck">
+            <div class="mini-disc" id="miniDisc">
+              <img src="assets/av3.png" alt="Track cover" id="miniDiscArt" />
+              <span class="disc-hole"></span>
+            </div>
+          </button>
+
+          <div class="player-bar-meta" data-modal="audio" role="button" tabindex="0" aria-label="Expand Vinyl Player">
+            <span class="card-kicker inline-kicker">AUDIO DECK</span>
+            <p class="track-name" id="barTrackTitle">Minor Falls</p>
+            <p class="track-artist" id="barTrackArtist">Pepitos</p>
+          </div>
+
+          <div class="player-bar-controls">
+            <button type="button" class="mini-play-btn" id="barPlayBtn" aria-label="Play or Pause">
+              <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+
+            <div class="bar-volume-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              <input type="range" id="barVolumeSlider" min="0" max="1" step="0.02" value="0.75" aria-label="Volume" />
+            </div>
+          </div>
+        </div>
+      </article>
+
+    </section>
+  </main>
+
+  <!-- EXPANDABLE MODAL SHEET -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal-sheet" id="modalSheet" role="dialog" aria-modal="true" aria-label="Detail View">
+      <div class="modal-drag-zone" aria-hidden="true">
+        <span class="modal-drag-pill"></span>
+      </div>
+      <button type="button" class="modal-close" id="modalClose" aria-label="Close modal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <!-- PANEL 1: IDENTITY -->
+      <div class="modal-panel" id="panel-identity">
+        <div class="panel-header">
+          <span class="panel-tag">IDENTITY // DUAL PERSONA</span>
+          <h3>Phạm Nhật Long</h3>
+        </div>
+
+        <div class="persona-duo-grid">
+          <button
+            type="button"
+            class="persona-card is-active"
+            data-persona-btn="main"
+            data-name="ak4sh1a"
+            data-avatar="assets/av3.png"
+            data-sub="HUST K70 • Materials Engineering">
+            <img src="assets/av3.png" alt="ak4sh1a" class="persona-card-av" />
+            <div class="persona-card-info">
+              <span class="persona-role">Primary</span>
+              <strong>ak4sh1a</strong>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="persona-card"
+            data-persona-btn="alt"
+            data-name="acacya*3.1415...cyann"
+            data-avatar="assets/acacyacyacyacyacyacyacyacyacyann.jpg"
+            data-sub="Alt Persona • Late Night &amp; Creative">
+            <img src="assets/acacyacyacyacyacyacyacyacyacyann.jpg" alt="acacya*3.1415...cyann" class="persona-card-av" />
+            <div class="persona-card-info">
+              <span class="persona-role">Alternate</span>
+              <strong>acacya*3.1415...cyann</strong>
+            </div>
+          </button>
+        </div>
+
+        <div class="detail-grid">
+          <div class="detail-box">
+            <span class="detail-label">EDUCATION</span>
+            <p class="detail-value">HUST — K70</p>
+            <p class="detail-sub">Materials Engineering (MS1)</p>
+          </div>
+          <div class="detail-box">
+            <span class="detail-label">ORIGIN</span>
+            <p class="detail-value">Hai Duong</p>
+            <p class="detail-sub">Currently in Hanoi, VN</p>
+          </div>
+          <div class="detail-box full-span">
+            <div class="bday-header">
+              <div>
+                <span class="detail-label">BIRTHDAY COUNTDOWN</span>
+                <p class="detail-value">August 22, 2007 <span class="zodiac-tag">Leo</span></p>
+              </div>
+            </div>
+            <div class="countdown-grid">
+              <div class="cd-unit"><span class="cd-num" id="cdDays">00</span><span class="cd-text">Days</span></div>
+              <div class="cd-unit"><span class="cd-num" id="cdHours">00</span><span class="cd-text">Hours</span></div>
+              <div class="cd-unit"><span class="cd-num" id="cdMins">00</span><span class="cd-text">Mins</span></div>
+              <div class="cd-unit"><span class="cd-num" id="cdSecs">00</span><span class="cd-text">Secs</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 2: MY ARSENAL -->
+      <div class="modal-panel" id="panel-arsenal">
+        <div class="panel-header">
+          <span class="panel-tag">HARDWARE &amp; PERIPHERALS</span>
+          <h3>My Arsenal</h3>
+        </div>
+        <ul class="spec-list">
+          <li class="spec-item">
+            <span class="spec-role">LAPTOP</span>
+            <div class="spec-info">
+              <strong>MSI Katana 15 B13VFK</strong>
+              <span>i7-13620H • RTX 4060 8GB • 32GB RAM</span>
+            </div>
+          </li>
+          <li class="spec-item">
+            <span class="spec-role">MONITOR</span>
+            <div class="spec-info">
+              <strong>ASUS TUF Gaming VG259Q5A</strong>
+              <span>24.5&quot; Fast IPS • 200Hz • DP 1.4</span>
+            </div>
+          </li>
+          <li class="spec-item">
+            <span class="spec-role">KEYBOARD</span>
+            <div class="spec-info">
+              <strong>Redragon M61 SE</strong>
+              <span>Gateron Magnetic Jade Pro HE (36g)</span>
+            </div>
+          </li>
+          <li class="spec-item">
+            <span class="spec-role">MOUSE</span>
+            <div class="spec-info">
+              <strong>Attack Shark R1 SE</strong>
+              <span>1-3-1 Claw Grip • Space Pad</span>
+            </div>
+          </li>
+          <li class="spec-item">
+            <span class="spec-role">AUDIO</span>
+            <div class="spec-info">
+              <strong>KZ Castor Pro &amp; Moondrop Pill</strong>
+              <span>Harman IEM &amp; Open-Ear Clip</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- PANEL 3: COMPETITIVE -->
+      <div class="modal-panel" id="panel-competitive">
+        <div class="panel-header">
+          <span class="panel-tag">FPS CONFIG &amp; PROFILES</span>
+          <h3>Competitive</h3>
+        </div>
+        <div class="sens-banner">
+          <div>
+            <span class="detail-label">MOUSE SENSITIVITY</span>
+            <p class="sens-big mono">1.2 @ 800 DPI</p>
+          </div>
+          <span class="edpi-badge mono">960 eDPI</span>
+        </div>
+        <div class="tracker-links">
+          <a href="https://steamcommunity.com/id/ak4sh1a/" target="_blank" rel="noopener noreferrer" class="tracker-card">
+            <div>
+              <strong>Steam Profile</strong>
+              <span>Counter-Strike 2 • Inventory &amp; Stats</span>
+            </div>
+            <span class="ext-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+          <a href="https://tracker.gg/valorant" target="_blank" rel="noopener noreferrer" class="tracker-card">
+            <div>
+              <strong>Valorant Tracker</strong>
+              <span>Competitive Match History &amp; Aim Stats</span>
+            </div>
+            <span class="ext-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- PANEL 4: INTERESTS -->
+    <div class="modal-panel" id="panel-interests">
+      <div class="panel-header">
+        <span class="panel-tag">OFF-HOURS</span>
+        <h3>Interests</h3>
+      </div>
+      <div class="sub-bento-grid">
+        <a href="https://www.chess.com/member/acacyacyacyacyacyacyacyan" target="_blank" rel="noopener noreferrer" class="sub-bento-card bg-chess">
+          <img src="assets/chess.jpg" alt="Chess.com" onerror="this.style.display='none'" />
+          <div class="sub-bento-overlay">
+            <span class="sub-tag">Chess</span>
+            <div class="sub-bottom">
+              <strong>Chess.com</strong>
+              <span class="ext-arrow">&#8599;</span>
+            </div>
+          </div>
+        </a>
+        <a href="https://docln.net/thanh-vien/106184" target="_blank" rel="noopener noreferrer" class="sub-bento-card bg-hako">
+          <img src="assets/hako.jpg" alt="Hako Docln" onerror="this.style.display='none'" />
+          <div class="sub-bento-overlay">
+            <span class="sub-tag">Hako</span>
+            <div class="sub-bottom">
+              <strong>Hako (Docln)</strong>
+              <span class="ext-arrow">&#8599;</span>
+            </div>
+          </div>
+        </a>
+        <a href="https://on.soundcloud.com/V1PhRDHkQK9bJlByfg" target="_blank" rel="noopener noreferrer" class="sub-bento-card bg-soundcloud">
+          <img src="assets/soundcloud.jpg" alt="SoundCloud" onerror="this.style.display='none'" />
+          <div class="sub-bento-overlay">
+            <span class="sub-tag">SoundCloud</span>
+            <div class="sub-bottom">
+              <strong>SoundCloud</strong>
+              <span class="ext-arrow">&#8599;</span>
+            </div>
+          </div>
+        </a>
+      </div>
+    </div>
+
+      <!-- PANEL 5: CONTACT -->
+      <!-- PANEL 5: CONTACT -->
+      <div class="modal-panel" id="panel-contact">
+        <div class="panel-header">
+          <span class="panel-tag">DIRECT LINKS</span>
+          <h3>Contact &amp; Socials</h3>
+        </div>
+        <button type="button" class="email-copy-banner" data-copy-email data-u="luckydragon2208" data-d="gmail.com">
+          <div class="email-left">
+            <span class="detail-label">GMAIL</span>
+            <strong class="mono">luckydragon2208&#64;gmail.com</strong>
+          </div>
+          <span class="copy-pill">Copy</span>
+        </button>
+        <div class="social-list">
+          <a href="https://discord.com/users/987234088723292171" target="_blank" rel="noopener noreferrer" class="social-row">
+            <span class="social-name">Discord</span>
+            <span class="social-handle mono">ak4sh1a</span>
+          </a>
+          <a href="https://www.reddit.com/user/_ytironiM/" target="_blank" rel="noopener noreferrer" class="social-row">
+            <span class="social-name">Reddit</span>
+            <span class="social-handle mono">u/_ytironiM</span>
+          </a>
+          <a href="https://www.facebook.com/share/1ELYx8gL6J/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="social-row">
+            <span class="social-name">Facebook</span>
+            <span class="social-handle mono">Phạm Nhật Long</span>
+          </a>
+          <a href="https://www.instagram.com/acacyacyaycyacyacyacyacyacyan/" target="_blank" rel="noopener noreferrer" class="social-row">
+            <span class="social-name">Instagram</span>
+            <span class="social-handle mono">&#64;acacyacyaycyacyacyacyacyacyan</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- PANEL 6: VINYL & CIRCULAR SPECTRUM PLAYER -->
+      <div class="modal-panel" id="panel-audio">
+        <div class="panel-header">
+          <span class="panel-tag">AUDIO DECK</span>
+          <h3 id="modalTrackTitle">Minor Falls</h3>
+          <p class="brand-sub" id="modalTrackArtist">Pepitos</p>
+        </div>
+
+        <div class="vinyl-stage">
+          <canvas id="spectrumCanvas" width="250" height="250" aria-hidden="true"></canvas>
+          <div class="vinyl-disc" id="vinylDisc">
+            <div class="vinyl-grooves"></div>
+            <div class="vinyl-label">
+              <img src="assets/av3.png" alt="Track cover" id="vinylCoverImg" />
+            </div>
+            <div class="vinyl-spindle"></div>
+          </div>
+        </div>
+
+        <div class="deck-scrubber">
+          <span class="mono muted" id="deckCurrentTime">0:00</span>
+          <input type="range" id="deckSeekSlider" min="0" max="100" value="0" step="0.1" aria-label="Seek track" />
+          <span class="mono muted" id="deckDuration">0:00</span>
+        </div>
+
+        <div class="deck-transport">
+          <button type="button" class="deck-btn" id="deckLoopBtn" title="Toggle Loop" aria-label="Toggle Loop">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+          <button type="button" class="deck-btn" id="deckPrevBtn" aria-label="Previous Track">
+            <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2" height="16"/></svg>
+          </button>
+          <button type="button" class="deck-play-main" id="deckPlayBtn" aria-label="Play or Pause">
+            <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <button type="button" class="deck-btn" id="deckNextBtn" aria-label="Next Track">
+            <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="4" width="2" height="16"/></svg>
+          </button>
+          <div class="deck-volume">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <input type="range" id="deckVolumeSlider" min="0" max="1" step="0.02" value="0.75" aria-label="Volume" />
+          </div>
+        </div>
+
+        <div class="deck-playlist" id="deckPlaylist"></div>
+        <audio id="bgAudioPlayer" preload="none"></audio>
+      </div>
+
+      <!-- PANEL 7: MY SECRET -->
+      <div class="modal-panel" id="panel-secret">
+        <div class="panel-header">
+          <span class="panel-tag">DECRYPTED</span>
+          <h3>You got rolled.</h3>
+        </div>
+        <div class="secret-video-wrap">
+          <iframe
+            id="secretFrame"
+            data-src="https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0"
+            title="Secret Video"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen>
+          </iframe>
+        </div>
+      </div>
+
+      <!-- PANEL 8: AIM TRAINER MINI -->
+      <div class="modal-panel" id="panel-aim">
+        <div class="panel-header">
+          <span class="panel-tag">WARMUP // GRIDSHOT</span>
+          <h3>Aim Trainer Mini</h3>
+        </div>
+        <div class="aim-hud mono">
+          <div class="aim-stat"><span class="detail-label">TIME</span><strong id="aimTime">15.0s</strong></div>
+          <div class="aim-stat"><span class="detail-label">HITS</span><strong id="aimHits">0</strong></div>
+          <div class="aim-stat"><span class="detail-label">ACC</span><strong id="aimAcc">100%</strong></div>
+          <div class="aim-stat"><span class="detail-label">PACE</span><strong id="aimPace">-- ms</strong></div>
+        </div>
+        <div class="aim-arena" id="aimArena">
+          <div class="aim-overlay" id="aimOverlay">
+            <p class="aim-overlay-title" id="aimResultTitle">15s Reflex Gridshot</p>
+            <p class="aim-overlay-sub" id="aimResultSub">Click orbs as fast as possible • 1.2 @ 800 DPI</p>
+            <button type="button" class="aim-start-btn" id="aimStartBtn">Start Session</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
