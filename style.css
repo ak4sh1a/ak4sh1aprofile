@@ -3,6 +3,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: dark;
   --bg-void: #070709;
   --bg-surface: #0d0d12;
   --bg-surface-elevated: #13131b;
@@ -1637,7 +1638,11 @@ body.modal-open {
   }
 
   .identity-hero { gap: 14px; }
-  .bar-volume-wrap { width: 76px; }
+
+  .bar-volume-wrap,
+  .deck-volume {
+    display: none;
+  }
 
   .modal-backdrop {
     padding: 0;
@@ -1688,7 +1693,968 @@ body.modal-open {
 
   .spec-info { text-align: left; }
 }
+/* ==========================================================================
+   13. Module 1: Mewni Real-Time Sky (Day/Sunset/Night) & Dimensional Portal
+   ========================================================================== */
 
+/* Day (05:00 - 14:59): Sky Blue & Warm Gold */
+body[data-persona="alt"] {
+  --accent: #4ea8de;
+  --accent-bright: #90e0ef;
+  --accent-dim: rgba(78, 168, 222, 0.18);
+  --accent-glow: rgba(78, 168, 222, 0.32);
+  --accent-border: rgba(144, 224, 239, 0.48);
+}
+
+/* Sunset (15:00 - 18:29): Mewni Rose & Peach Gold */
+body[data-persona="alt"][data-sky="sunset"] {
+  --accent: #ff758f;
+  --accent-bright: #ffb3c1;
+  --accent-dim: rgba(255, 117, 143, 0.18);
+  --accent-glow: rgba(255, 117, 143, 0.34);
+  --accent-border: rgba(255, 179, 193, 0.5);
+}
+
+/* Night (18:30 - 04:59): Starlight Lavender & Soft Pink */
+body[data-persona="alt"][data-sky="night"] {
+  --accent: #b685e6;
+  --accent-bright: #f4a2d8;
+  --accent-dim: rgba(182, 133, 230, 0.18);
+  --accent-glow: rgba(182, 133, 230, 0.34);
+  --accent-border: rgba(216, 180, 254, 0.48);
+}
+
+body[data-persona="alt"] .bg-dot-grid,
+body[data-persona="alt"] .cursor-spotlight {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.mewni-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #141226;
+  clip-path: circle(0px at var(--portal-x, 50%) var(--portal-y, 50%));
+  transition: clip-path 0.62s var(--spring-ease);
+  will-change: clip-path;
+}
+
+body[data-persona="alt"] .mewni-sky {
+  clip-path: circle(155vmax at var(--portal-x, 50%) var(--portal-y, 50%));
+}
+
+.sky-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+body[data-sky="day"] .sky-day,
+body:not([data-sky]) .sky-day {
+  opacity: 1;
+}
+
+body[data-sky="sunset"] .sky-sunset {
+  opacity: 1;
+}
+
+body[data-sky="night"] .sky-night {
+  opacity: 1;
+}
+
+.sky-bg-img,
+.sky-fx-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sky-bg-img {
+  object-fit: fill;
+}
+
+/* Màn hình dọc / điện thoại: giữ nguyên tỉ lệ gốc để không bóp dẹt nhân vật */
+@media (max-aspect-ratio: 1/1) {
+  .sky-bg-img {
+    object-fit: cover;
+    object-position: 35% center;
+  }
+}
+
+/* Pause ambient sky animations when on main persona or hidden sky layer (0% idle GPU cost) */
+body:not([data-persona="alt"]) .mewni-sky *,
+body:not([data-sky="day"]) .sky-day *,
+body:not([data-sky="sunset"]) .sky-sunset *,
+body:not([data-sky="night"]) .sky-night * {
+  animation-play-state: paused !important;
+}
+
+/* Day FX: Gentle cloud drift & distant sailboat glide */
+@keyframes cloudSlowDrift {
+  0%, 100% { transform: translate3d(-18px, 0, 0); }
+  50% { transform: translate3d(26px, 0, 0); }
+}
+
+@keyframes distantBoatGlide {
+  0% { transform: translate3d(-38px, 0, 0); opacity: 0; }
+  12% { opacity: 0.72; }
+  88% { opacity: 0.72; }
+  100% { transform: translate3d(52px, 0, 0); opacity: 0; }
+}
+
+@keyframes waterShimmerPulse {
+  0%, 100% { opacity: 0.25; transform: translate3d(-4px, 0, 0); }
+  50% { opacity: 0.85; transform: translate3d(6px, 0, 0); }
+}
+
+.fx-cloud-drift {
+  animation: cloudSlowDrift 48s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fx-distant-boat {
+  animation: distantBoatGlide 46s linear infinite;
+  will-change: transform, opacity;
+}
+
+.fx-water-shimmer {
+  animation: waterShimmerPulse 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Sunset FX: Soft afternoon breeze & floating light motes */
+@keyframes breezeFlow {
+  0% {
+    stroke-dashoffset: 340;
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  25% {
+    opacity: 0.34;
+  }
+  75% {
+    opacity: 0.28;
+  }
+  100% {
+    stroke-dashoffset: -340;
+    opacity: 0;
+    transform: translate3d(24px, -4px, 0);
+  }
+}
+
+@keyframes moteFloat {
+  0%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  45% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(28px, -18px, 0);
+  }
+}
+
+.fx-breeze-line {
+  stroke-dasharray: 160 220;
+  animation: breezeFlow 9s ease-in-out infinite;
+  will-change: transform, opacity, stroke-dashoffset;
+}
+
+.fx-breeze-line.b-2 { animation-delay: 3.1s; animation-duration: 11s; }
+.fx-breeze-line.b-3 { animation-delay: 5.8s; animation-duration: 8.5s; }
+
+.fx-mote {
+  animation: moteFloat 7.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.fx-mote.m-2 { animation-delay: 2.2s; }
+.fx-mote.m-3 { animation-delay: 4.5s; }
+.fx-mote.m-4 { animation-delay: 6.1s; }
+
+/* Night FX: Twinkling stars & occasional shooting stars */
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes shootingStarStreak {
+  0%, 84% {
+    opacity: 0;
+    transform: translate3d(-24px, -14px, 0) scaleX(0.4);
+  }
+  88% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  94%, 100% {
+    opacity: 0;
+    transform: translate3d(42px, 24px, 0) scaleX(0.7);
+  }
+}
+
+.sky-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: starTwinkle 3.4s ease-in-out infinite;
+}
+
+.sky-star.s-delay-1 { animation-delay: 1.2s; }
+.sky-star.s-delay-2 { animation-delay: 2.3s; }
+
+.fx-shooting-star {
+  transform-box: fill-box;
+  transform-origin: right bottom;
+  opacity: 0;
+  animation: shootingStarStreak 11s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.fx-shooting-star.shoot-2 {
+  animation-delay: 5.5s;
+  animation-duration: 15s;
+}
+
+/* Dimensional Scissors Portal Rift Ring */
+.portal-ring {
+  position: fixed;
+  left: var(--portal-x, 50%);
+  top: var(--portal-y, 50%);
+  width: 240vmax;
+  height: 240vmax;
+  z-index: 60;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale3d(0.01, 0.01, 1);
+  background: radial-gradient(
+    circle,
+    transparent 45%,
+    rgba(59, 13, 84, 0.45) 47.5%,
+    rgba(255, 77, 166, 0.9) 49.2%,
+    rgba(255, 255, 255, 0.95) 49.8%,
+    rgba(114, 239, 221, 0.85) 50.4%,
+    transparent 52%
+  );
+  will-change: transform, opacity;
+}
+
+@keyframes portalExpand {
+  0% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.01, 0.01, 1);
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.25, 1.25, 1);
+  }
+}
+
+@keyframes portalCollapse {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.1, 1.1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.01, 0.01, 1);
+  }
+}
+
+.portal-ring.is-opening {
+  animation: portalExpand 0.62s var(--spring-ease) forwards;
+}
+
+.portal-ring.is-closing {
+  animation: portalCollapse 0.52s var(--spring-ease) forwards;
+}
+/* ==========================================================================
+   14. Module 2: Mewni-fied Bento Cards, Vinyl & Aim Targets
+   ========================================================================== */
+
+.mewni-only {
+  display: none;
+}
+
+body[data-persona="alt"] .mewni-only {
+  display: inline-flex;
+}
+
+/* Cheek hearts badge at bottom-right of Identity card */
+.identity-mewni-decor {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.92;
+  transition: transform 0.3s var(--spring-ease);
+}
+
+body[data-persona="alt"] .card-identity:hover .identity-mewni-decor {
+  transform: scale3d(1.08, 1.08, 1);
+}
+
+/* Slot 06 decorative corner symbols */
+.card-slot .slot-preview {
+  position: relative;
+}
+
+.slot-sparkle-tl,
+.slot-sparkle-br {
+  position: absolute;
+  font-size: 0.85rem;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.slot-sparkle-tl { top: 8px; left: 10px; }
+.slot-sparkle-br { bottom: 8px; right: 10px; }
+
+/* --- DAY (05:00 - 14:59) & SUNSET (15:00 - 18:29): Bright Frosted Pastel Cards --- */
+body[data-persona="alt"] .bento-card {
+  background: linear-gradient(165deg, rgba(255, 253, 255, 0.86) 0%, rgba(242, 248, 255, 0.82) 100%);
+  border-color: rgba(144, 224, 239, 0.65);
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 12px 28px -12px rgba(46, 74, 125, 0.24);
+}
+
+body[data-persona="alt"][data-sky="sunset"] .bento-card {
+  background: linear-gradient(165deg, rgba(255, 248, 246, 0.86) 0%, rgba(255, 236, 232, 0.82) 100%);
+  border-color: rgba(255, 179, 193, 0.68);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 12px 28px -12px rgba(120, 52, 78, 0.26);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .card-title,
+body[data-persona="alt"]:not([data-sky="night"]) .brand-name,
+body[data-persona="alt"]:not([data-sky="night"]) .track-name,
+body[data-persona="alt"]:not([data-sky="night"]) .secret-title {
+  color: #1e193b;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .card-kicker,
+body[data-persona="alt"]:not([data-sky="night"]) .card-desc,
+body[data-persona="alt"]:not([data-sky="night"]) .brand-sub,
+body[data-persona="alt"]:not([data-sky="night"]) .track-artist,
+body[data-persona="alt"]:not([data-sky="night"]) .social-count,
+body[data-persona="alt"]:not([data-sky="night"]) .muted {
+  color: #564d7a;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .accent-text {
+  color: #d63384;
+  font-weight: 600;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .pill-badge,
+body[data-persona="alt"]:not([data-sky="night"]) .spec-chip,
+body[data-persona="alt"]:not([data-sky="night"]) .lock-badge {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(164, 152, 214, 0.36);
+  color: #3a315e;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .persona-switch {
+  background: rgba(235, 240, 252, 0.85);
+  border-color: rgba(164, 152, 214, 0.4);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .persona-tab {
+  color: #564d7a;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .persona-tab.is-active {
+  background: #ff5ca8;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(255, 92, 168, 0.35);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .quick-copy-btn {
+  background: rgba(255, 92, 168, 0.14);
+  border-color: rgba(255, 92, 168, 0.45);
+  color: #c9186b;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .quick-copy-btn:hover {
+  background: #ff5ca8;
+  color: #ffffff;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .slot-preview {
+  border-color: rgba(255, 92, 168, 0.4);
+  background: rgba(255, 255, 255, 0.42);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .avatar-frame {
+  border-color: #ff5ca8;
+  box-shadow: 0 8px 20px rgba(255, 92, 168, 0.25);
+}
+
+/* --- NIGHT (18:30 - 04:59): Deep Starlight Violet Glass (Eye-Friendly) --- */
+body[data-persona="alt"][data-sky="night"] .bento-card {
+  background: linear-gradient(165deg, rgba(25, 22, 54, 0.84) 0%, rgba(16, 14, 38, 0.88) 100%);
+  border-color: rgba(216, 180, 254, 0.36);
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 14px 32px -12px rgba(8, 6, 24, 0.85);
+}
+
+body[data-persona="alt"][data-sky="night"] .persona-switch {
+  background: rgba(14, 12, 32, 0.82);
+  border-color: rgba(216, 180, 254, 0.3);
+}
+
+body[data-persona="alt"][data-sky="night"] .pill-badge,
+body[data-persona="alt"][data-sky="night"] .spec-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(216, 180, 254, 0.24);
+}
+
+/* --- Pastel Starlight Vinyl Disc in Alt Mode --- */
+body[data-persona="alt"] .mini-disc,
+body[data-persona="alt"] .vinyl-disc {
+  background: radial-gradient(circle, #fff5fa 0%, #ffd6e8 55%, #ff9ebb 100%);
+  border-color: #ff5ca8;
+  box-shadow: 0 6px 20px rgba(255, 92, 168, 0.35);
+}
+
+body[data-persona="alt"] .vinyl-grooves {
+  background: repeating-radial-gradient(
+    circle at center,
+    rgba(255, 92, 168, 0.14) 0px,
+    rgba(255, 92, 168, 0.14) 1px,
+    transparent 2px,
+    transparent 5px
+  );
+}
+
+body[data-persona="alt"] .disc-hole {
+  background: #fff5fa;
+  border-color: #ff5ca8;
+}
+
+/* --- Magical Star Orbs in Aim Trainer (Alt Mode) --- */
+body[data-persona="alt"] .aim-target {
+  border: 2px solid #ffffff;
+  background: radial-gradient(circle at 35% 35%, #fff8d6 0%, #ffd166 45%, #ff5ca8 100%);
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.8), 0 0 28px rgba(255, 92, 168, 0.55);
+}
+
+/* --- Modal Sheet & Inner Bento Cards Sync (Day / Sunset / Night) --- */
+body[data-persona="alt"][data-sky="night"] .modal-sheet {
+  background: linear-gradient(175deg, #1b1738 0%, #110e26 100%);
+  border-color: rgba(216, 180, 254, 0.45);
+}
+
+body[data-persona="alt"][data-sky="night"] .cd-unit,
+body[data-persona="alt"][data-sky="night"] .edpi-badge {
+  background: rgba(14, 12, 32, 0.82);
+}
+
+/* Day (05:00 - 14:59) & Sunset (15:00 - 18:29) Light Pastel Modal */
+body[data-persona="alt"]:not([data-sky="night"]) .modal-backdrop {
+  background: rgba(34, 42, 68, 0.42);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .modal-sheet {
+  background: linear-gradient(175deg, rgba(255, 253, 255, 0.96) 0%, rgba(240, 248, 255, 0.94) 100%);
+  border-color: rgba(144, 224, 239, 0.85);
+  box-shadow:
+    0 24px 60px rgba(36, 54, 92, 0.28),
+    inset 0 1px 0 0 #ffffff;
+}
+
+body[data-persona="alt"][data-sky="sunset"] .modal-sheet {
+  background: linear-gradient(175deg, rgba(255, 250, 248, 0.96) 0%, rgba(255, 236, 232, 0.94) 100%);
+  border-color: rgba(255, 179, 193, 0.85);
+  box-shadow:
+    0 24px 60px rgba(110, 46, 70, 0.28),
+    inset 0 1px 0 0 #ffffff;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .modal-drag-pill {
+  background: rgba(86, 77, 122, 0.26);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .modal-close {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(164, 152, 214, 0.4);
+  color: #564d7a;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .modal-close:hover {
+  background: #ff5ca8;
+  border-color: #ff5ca8;
+  color: #ffffff;
+}
+
+/* Modal Headings & Text Contrast */
+body[data-persona="alt"]:not([data-sky="night"]) .panel-header h3,
+body[data-persona="alt"]:not([data-sky="night"]) .persona-card-info strong,
+body[data-persona="alt"]:not([data-sky="night"]) .detail-value,
+body[data-persona="alt"]:not([data-sky="night"]) .spec-info strong,
+body[data-persona="alt"]:not([data-sky="night"]) .sens-big,
+body[data-persona="alt"]:not([data-sky="night"]) .tracker-card strong,
+body[data-persona="alt"]:not([data-sky="night"]) .email-left strong,
+body[data-persona="alt"]:not([data-sky="night"]) .social-name,
+body[data-persona="alt"]:not([data-sky="night"]) .playlist-item,
+body[data-persona="alt"]:not([data-sky="night"]) .aim-stat strong,
+body[data-persona="alt"]:not([data-sky="night"]) .aim-overlay-title {
+  color: #1e193b;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .detail-sub,
+body[data-persona="alt"]:not([data-sky="night"]) .spec-info span,
+body[data-persona="alt"]:not([data-sky="night"]) .tracker-card span,
+body[data-persona="alt"]:not([data-sky="night"]) .social-handle,
+body[data-persona="alt"]:not([data-sky="night"]) .aim-overlay-sub {
+  color: #564d7a;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .panel-tag,
+body[data-persona="alt"]:not([data-sky="night"]) .persona-role,
+body[data-persona="alt"]:not([data-sky="night"]) .cd-num,
+body[data-persona="alt"]:not([data-sky="night"]) .ext-arrow {
+  color: #d63384;
+}
+
+/* Inner Sub-Cards & Countdown Units */
+body[data-persona="alt"]:not([data-sky="night"]) .persona-card,
+body[data-persona="alt"]:not([data-sky="night"]) .detail-box,
+body[data-persona="alt"]:not([data-sky="night"]) .spec-item,
+body[data-persona="alt"]:not([data-sky="night"]) .tracker-card,
+body[data-persona="alt"]:not([data-sky="night"]) .social-row,
+body[data-persona="alt"]:not([data-sky="night"]) .playlist-item,
+body[data-persona="alt"]:not([data-sky="night"]) .aim-stat,
+body[data-persona="alt"]:not([data-sky="night"]) .deck-btn {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(164, 152, 214, 0.36);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .persona-card.is-active,
+body[data-persona="alt"]:not([data-sky="night"]) .playlist-item.is-active,
+body[data-persona="alt"]:not([data-sky="night"]) .email-copy-banner {
+  background: rgba(255, 92, 168, 0.14);
+  border-color: #ff5ca8;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .cd-unit,
+body[data-persona="alt"]:not([data-sky="night"]) .edpi-badge {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 92, 168, 0.32);
+  color: #d63384;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .zodiac-tag,
+body[data-persona="alt"]:not([data-sky="night"]) .spec-role {
+  background: rgba(255, 92, 168, 0.14);
+  border-color: rgba(255, 92, 168, 0.4);
+  color: #c9186b;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .sens-banner {
+  background: linear-gradient(135deg, rgba(255, 92, 168, 0.14), rgba(144, 224, 239, 0.22));
+  border-color: rgba(255, 92, 168, 0.45);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .copy-pill,
+body[data-persona="alt"]:not([data-sky="night"]) .deck-play-main,
+body[data-persona="alt"]:not([data-sky="night"]) .aim-start-btn {
+  background: #ff5ca8;
+  color: #ffffff;
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .aim-arena {
+  background-color: #eef5ff;
+  background-image:
+    linear-gradient(rgba(255, 92, 168, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 92, 168, 0.12) 1px, transparent 1px);
+  border-color: rgba(255, 92, 168, 0.48);
+  box-shadow: inset 0 0 24px rgba(144, 224, 239, 0.35);
+}
+
+body[data-persona="alt"]:not([data-sky="night"]) .aim-overlay {
+  background: rgba(248, 251, 255, 0.88);
+}
+
+@media (hover: hover) {
+  body[data-persona="alt"] .bento-card:hover {
+    border-color: #ff5ca8;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.5),
+      0 18px 34px -14px rgba(255, 92, 168, 0.34);
+  }
+}
+/* ==========================================================================
+   15. Module 3 (1A): Mewni Creatures, Floating Stars & Laser Puppy
+   ========================================================================== */
+
+.mewni-creatures-layer,
+.laser-puppy-buddy {
+  display: none;
+}
+
+body[data-persona="alt"] .mewni-creatures-layer,
+body[data-persona="alt"] .laser-puppy-buddy {
+  display: block;
+}
+
+body[data-persona="alt"] .bento-grid {
+  position: relative;
+}
+
+/* Bouncier spring curve on Bento cards in Mewni mode */
+body[data-persona="alt"] .bento-card {
+  transition:
+    transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color 0.25s ease,
+    background 0.4s ease,
+    box-shadow 0.35s ease;
+}
+
+/* Pause ambient animations when on main persona (0% idle GPU cost) */
+body:not([data-persona="alt"]) .mewni-creatures-layer * {
+  animation-play-state: paused !important;
+}
+
+/* --- Part 1: Surrounding Ambient Frame (Left & Right Outer Gutters) --- */
+/* --- Part 1: Surrounding Ambient Frame (Interactive Draggable & Persistent Foreground Depth) --- */
+.mewni-creatures-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+body[data-persona="alt"] .mewni-creatures-layer {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Elevates permanently above .bento-grid once any ornament is touched/dragged */
+.mewni-creatures-layer.is-elevated {
+  z-index: 15;
+}
+
+/* Enable direct pointer/touch drag on every outer ornament (Laser Puppy is outside this layer) */
+body[data-persona="alt"] .mewni-creatures-layer > * {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: filter 0.2s ease;
+}
+
+body[data-persona="alt"] .mewni-creatures-layer > *:hover {
+  filter: drop-shadow(0 6px 14px rgba(255, 92, 168, 0.36));
+}
+
+body[data-persona="alt"] .mewni-creatures-layer > *.is-dragging {
+  cursor: grabbing;
+  animation-play-state: paused !important;
+  filter: drop-shadow(0 12px 22px rgba(45, 28, 72, 0.34));
+}
+
+/* Cloudy > < Expression Toggle */
+.cloudy-eyes-normal,
+.cloudy-eyes-squint {
+  transition: opacity 0.14s ease;
+}
+
+.cloudy-eyes-squint {
+  opacity: 0;
+}
+
+.mewni-cloudy.is-squinting .cloudy-eyes-normal {
+  opacity: 0;
+}
+
+.mewni-cloudy.is-squinting .cloudy-eyes-squint {
+  opacity: 1;
+}
+
+@keyframes cloudyFloatDrift {
+  0%, 100% { transform: translate3d(-10px, 0px, 0) rotate(-1.5deg); }
+  50% { transform: translate3d(16px, -9px, 0) rotate(1.5deg); }
+}
+
+@keyframes miniCloudDrift {
+  0%, 100% { transform: translate3d(8px, 0, 0); }
+  50% { transform: translate3d(-12px, -6px, 0); }
+}
+
+@keyframes butterflyFlutter {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg) scaleX(1); }
+  25% { transform: translate3d(7px, -7px, 0) rotate(4deg) scaleX(0.72); }
+  50% { transform: translate3d(14px, -2px, 0) rotate(-4deg) scaleX(1); }
+  75% { transform: translate3d(7px, 5px, 0) rotate(6deg) scaleX(0.75); }
+}
+
+@keyframes portalVortexSpin {
+  0% { transform: rotate(0deg) scale(0.96); }
+  50% { transform: rotate(180deg) scale(1.05); }
+  100% { transform: rotate(360deg) scale(0.96); }
+}
+
+@keyframes charmHoverBob {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50% { transform: translate3d(0, -8px, 0) rotate(4deg); }
+}
+
+@keyframes floatStarBob {
+  0%, 100% { opacity: 0.65; transform: translate3d(0, 0, 0) scale(0.9) rotate(0deg); }
+  50% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.12) rotate(14deg); }
+}
+
+/* Clouds (Top-Left + Bottom Corners) */
+.mewni-cloudy {
+  position: absolute;
+  top: max(12px, 1.8vh);
+  left: max(18px, 2.5vw);
+  opacity: 0.96;
+  animation: cloudyFloatDrift 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mewni-mini-cloud {
+  position: absolute;
+  opacity: 0.92;
+  animation: miniCloudDrift 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mewni-mini-cloud.mc-left {
+  bottom: max(10px, 1.6vh);
+  left: 6%;
+  animation-delay: 3s;
+}
+
+.mewni-mini-cloud.mc-right {
+  bottom: max(10px, 1.6vh);
+  right: 6%;
+}
+
+body[data-sky="night"] .mewni-cloudy,
+body[data-sky="night"] .mewni-mini-cloud {
+  opacity: 0.72;
+  filter: brightness(0.86) saturate(0.92);
+}
+
+/* Inner Bento Perimeter Ring (Hugs 55px outside the 1020px Bento Grid) */
+.mewni-butterfly.bf-1 {
+  position: absolute;
+  top: 23%;
+  left: calc(50% - 565px);
+  animation: butterflyFlutter 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mewni-mini-rift {
+  position: absolute;
+  top: 48%;
+  left: calc(50% - 578px);
+  opacity: 0.9;
+  animation: portalVortexSpin 18s linear infinite;
+  will-change: transform;
+}
+
+.mewni-charm {
+  position: absolute;
+  animation: charmHoverBob 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mewni-charm.ch-heart {
+  top: 73%;
+  left: calc(50% - 562px);
+}
+
+.mewni-winged-charm {
+  position: absolute;
+  top: 43%;
+  right: calc(50% - 578px);
+  animation: charmHoverBob 5.6s ease-in-out infinite;
+  animation-delay: 1.1s;
+  will-change: transform;
+}
+
+.mewni-charm.ch-diamond {
+  top: 71%;
+  right: calc(50% - 560px);
+  animation-delay: 1.8s;
+}
+
+/* Outer Left & Right Wings (Fills the middle between screen edge and Bento Grid) */
+.mewni-butterfly.bf-2 {
+  position: absolute;
+  top: 27%;
+  right: 7.5%;
+  animation: butterflyFlutter 7.2s ease-in-out infinite;
+  animation-delay: 2.2s;
+  will-change: transform;
+}
+
+/* Top & Bottom Horizontal Sky/Lake Bands (Above & Below Bento Grid) */
+.mewni-butterfly.bf-3 {
+  position: absolute;
+  top: max(16px, 2.4vh);
+  left: 36%;
+  animation: butterflyFlutter 6.8s ease-in-out infinite;
+  animation-delay: 1s;
+  will-change: transform;
+}
+
+.mewni-charm.ch-moon {
+  top: max(16px, 2.4vh);
+  right: 34%;
+  animation-delay: 2.4s;
+}
+
+.mewni-royal-crown {
+  position: absolute;
+  top: max(12px, 1.8vh);
+  right: 14%;
+  animation: charmHoverBob 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mewni-charm.ch-bottom-star {
+  bottom: max(14px, 2vh);
+  left: 49%;
+  animation-delay: 0.9s;
+}
+
+/* 10 Sparkle Stars Distributed Across Top, Bottom, Inner & Outer Zones */
+.mewni-float-star {
+  position: absolute;
+  animation: floatStarBob 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Top Band Stars */
+.mewni-float-star.fs-1 { top: max(20px, 3vh); left: 22%; animation-delay: 0s; }
+.mewni-float-star.fs-9 { top: max(18px, 2.8vh); right: 24%; animation-delay: 1.1s; }
+
+/* Bottom Band Stars */
+.mewni-float-star.fs-4 { bottom: max(18px, 2.6vh); left: 26%; animation-delay: 2.2s; }
+.mewni-float-star.fs-10 { bottom: max(18px, 2.6vh); right: 26%; animation-delay: 1.6s; }
+
+/* Left Wing & Perimeter Stars */
+.mewni-float-star.fs-2 { top: 36%; left: 5.5%; animation-delay: 0.8s; }
+.mewni-float-star.fs-3 { top: 61%; left: 8.5%; animation-delay: 1.5s; }
+
+/* Right Wing & Perimeter Stars */
+.mewni-float-star.fs-5 { top: 17%; right: 4.5%; animation-delay: 0.4s; }
+.mewni-float-star.fs-6 { top: 56%; right: 5.5%; animation-delay: 1.2s; }
+.mewni-float-star.fs-7 { top: 65%; right: 11.5%; animation-delay: 1.9s; }
+.mewni-float-star.fs-8 { top: 34%; right: calc(50% - 562px); animation-delay: 2.6s; }
+
+/* --- Laser Puppy Perched on Top-Right Edge of Bento Grid --- */
+.laser-puppy-buddy {
+  position: absolute;
+  top: -34px;
+  right: 26px;
+  width: 56px;
+  height: 44px;
+  z-index: 6;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  overflow: visible;
+  transform-origin: bottom center;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.laser-puppy-buddy svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.laser-puppy-buddy:hover {
+  transform: translate3d(0, -2px, 0) scale3d(1.05, 1.05, 1);
+}
+
+.puppy-laser-beams {
+  opacity: 0;
+  transform-origin: 20px 22px;
+  transform: scaleX(0.05);
+  transition: opacity 0.08s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.laser-puppy-buddy.is-firing .puppy-laser-beams {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.laser-puppy-buddy.is-firing .puppy-eye {
+  fill: #ff2a6d;
+}
+
+.laser-puppy-buddy.is-firing .puppy-eye-glint {
+  opacity: 0.4;
+}
+
+@keyframes puppyRecoil {
+  0% { transform: translate3d(0, 0, 0); }
+  30% { transform: translate3d(3px, -2px, 0) rotate(3deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+.laser-puppy-buddy.is-firing .puppy-body {
+  animation: puppyRecoil 0.36s ease-out;
+}
+
+/* --- Responsive Cleanup --- */
+@media (max-width: 640px) {
+  body[data-persona="alt"] .bento-wrapper {
+    padding-top: max(38px, env(safe-area-inset-top));
+  }
+
+  .mewni-cloudy {
+    transform: scale(0.72);
+    transform-origin: top left;
+    top: 6px;
+    left: 6px;
+  }
+
+  .mewni-mini-cloud,
+  .mewni-butterfly,
+  .mewni-mini-rift,
+  .mewni-royal-crown,
+  .mewni-winged-charm,
+  .mewni-float-star,
+  .mewni-charm {
+  
+    display: none !important;
+  }
+
+  .laser-puppy-buddy {
+    right: 18px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1697,3 +2663,608 @@ body.modal-open {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   15. Module 3.5 - Part 2: Bento Magic Book & Interactive Card Ornaments
+   ========================================================================== */
+
+.mewni-card-deco,
+.mewni-avatar-charm,
+.mewni-cheekmark-btn,
+.mewni-crystal-lock,
+.mewni-wand-tonearm,
+.mewni-spell-sticky {
+  display: none;
+}
+
+body[data-persona="alt"] .mewni-card-deco,
+body[data-persona="alt"] .mewni-avatar-charm,
+body[data-persona="alt"] .mewni-spell-sticky {
+  display: block;
+}
+
+body[data-persona="alt"] .mewni-cheekmark-btn {
+  display: inline-flex;
+}
+
+body[data-persona="alt"] .mewni-crystal-lock {
+  display: flex;
+}
+
+body[data-persona="alt"] .mewni-wand-tonearm {
+  display: block;
+}
+
+/* Allow Washi Tapes & Avatar Horns to overlap card edges cleanly */
+body[data-persona="alt"] .bento-grid > .bento-card {
+  overflow: visible;
+}
+
+/* --- 1. Magic Book Inner Double-Border & Holographic Foil Sheen --- */
+.mewni-card-deco {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mewni-inner-border {
+  position: absolute;
+  inset: 6px;
+  border-radius: calc(var(--radius-lg, 20px) - 5px);
+  border: 1.5px solid rgba(255, 92, 168, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  transition: border-color 0.25s ease;
+}
+
+body[data-persona="alt"][data-sky="night"] .mewni-inner-border {
+  border-color: rgba(216, 180, 254, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+body[data-persona="alt"] .bento-card:hover .mewni-inner-border {
+  border-color: rgba(255, 92, 168, 0.55);
+}
+
+/* Holographic Card Foil Sweep on Hover */
+.mewni-holo-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 182, 219, 0.26) 46%,
+    rgba(144, 224, 239, 0.28) 52%,
+    rgba(255, 243, 176, 0.24) 58%,
+    transparent 68%
+  );
+  transform: translate3d(-65%, -10%, 0) rotate(12deg);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+body[data-persona="alt"] .bento-card:hover .mewni-holo-sheen {
+  transform: translate3d(65%, 10%, 0) rotate(12deg);
+}
+
+/* --- 2. Royal Suit Watermarks in Bottom-Right of Cards --- */
+.mewni-suit-watermark {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  width: 44px;
+  height: 44px;
+  opacity: 0.11;
+  transform: rotate(-10deg) scale(0.95);
+  transition: opacity 0.28s ease, transform 0.35s var(--spring-ease);
+}
+
+body[data-persona="alt"][data-sky="night"] .mewni-suit-watermark {
+  opacity: 0.16;
+}
+
+body[data-persona="alt"] .bento-card:hover .mewni-suit-watermark {
+  opacity: 0.32;
+  transform: rotate(0deg) scale(1.08);
+}
+
+
+
+/* --- 4. Card 1 (Identity): Avatar Horns/Halo & Interactive Queen Cheekmarks --- */
+.mewni-avatar-charm {
+  position: absolute;
+  top: -13px;
+  left: -8px;
+  right: -8px;
+  height: 26px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+@keyframes cheekmarkPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+.mewni-cheekmark-btn {
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 92, 168, 0.45);
+  background: rgba(255, 240, 248, 0.92);
+  color: #ff4d94;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 3;
+  box-shadow: 0 3px 10px rgba(255, 92, 168, 0.18);
+  transition: transform 0.2s var(--spring-ease), border-color 0.2s ease, background 0.2s ease;
+  animation: cheekmarkPulse 2.8s ease-in-out infinite;
+}
+
+.mewni-cheekmark-btn:hover {
+  transform: scale(1.14);
+}
+
+.mewni-cheekmark-btn[data-queen="eclipsa"] {
+  border-color: rgba(157, 78, 221, 0.55);
+  background: rgba(243, 232, 255, 0.94);
+  color: #7b2cbf;
+}
+
+.mewni-cheekmark-btn[data-queen="moon"] {
+  border-color: rgba(78, 168, 222, 0.55);
+  background: rgba(224, 244, 255, 0.94);
+  color: #0077b6;
+}
+
+.mewni-cheekmark-btn[data-queen="meteora"] {
+  border-color: rgba(230, 57, 115, 0.55);
+  background: rgba(232, 252, 245, 0.94);
+  color: #d63384;
+}
+
+/* --- 5. Card 2 (My Arsenal): Tilted Spellbook Sticker Chips --- */
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) .chip,
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) .spec-chip,
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) [class*="chip"],
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) [class*="tag"] {
+  border: 1.5px solid rgba(255, 133, 192, 0.5);
+  box-shadow: 0 3px 0 rgba(181, 101, 118, 0.22);
+  font-weight: 600;
+  transition: transform 0.22s var(--spring-ease), box-shadow 0.22s ease;
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) .chip:nth-child(odd),
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) [class*="chip"]:nth-child(odd) {
+  transform: rotate(-1.6deg);
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) .chip:nth-child(even),
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2) [class*="chip"]:nth-child(even) {
+  transform: rotate(1.4deg);
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2):hover .chip,
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(2):hover [class*="chip"] {
+  transform: rotate(0deg) translateY(-2px);
+}
+
+/* --- 6. Card 6 (Slot 06): Pastel Sticky Spell Note --- */
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(6) {
+  border-style: solid;
+  background: linear-gradient(155deg, rgba(255, 251, 230, 0.92), rgba(255, 240, 248, 0.88));
+}
+
+body[data-persona="alt"][data-sky="night"] .bento-grid > .bento-card:nth-child(6) {
+  background: linear-gradient(155deg, rgba(46, 36, 78, 0.86), rgba(32, 26, 62, 0.86));
+}
+
+.mewni-spell-sticky {
+  margin-top: 6px;
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 600;
+  color: #d63384;
+  letter-spacing: 0.02em;
+}
+
+body[data-persona="alt"][data-sky="night"] .mewni-spell-sticky {
+  color: #f4a2d8;
+}
+
+/* --- 7. Card 8 (My Secret): Crystal Eye Spellbook Lock --- */
+@keyframes crystalLockWiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-9deg) scale(1.08); }
+  50% { transform: rotate(8deg) scale(1.08); }
+  75% { transform: rotate(-4deg) scale(1.04); }
+}
+
+.mewni-crystal-lock {
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 4px;
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(8).has-crystal-lock svg:first-of-type {
+  display: none;
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(8):hover .mewni-crystal-lock {
+  animation: crystalLockWiggle 0.55s ease-in-out;
+}
+
+/* --- 8. Card 9 (Audio Deck): Spinning Vinyl Disc, Wand Tonearm & Star Slider --- */
+@keyframes vinylSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(9) img {
+  border-radius: 50% !important;
+  border: 2.5px solid #ff85c0;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.75), 0 4px 12px rgba(214, 51, 132, 0.25);
+  animation: vinylSpinSlow 9s linear infinite;
+  animation-play-state: paused;
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(9).is-vinyl-spinning img {
+  animation-play-state: running;
+}
+
+.mewni-wand-tonearm {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 4;
+  transform-origin: 26px 8px;
+  transform: rotate(-28deg);
+  transition: transform 0.45s var(--spring-ease);
+}
+
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(9).is-vinyl-spinning .mewni-wand-tonearm {
+  transform: rotate(6deg);
+}
+
+/* Star-colored Volume Slider Thumb in Alt Mode */
+body[data-persona="alt"] .bento-grid > .bento-card:nth-child(9) input[type="range"]::-webkit-slider-thumb {
+  background: #ff5ca8;
+  border: 2px solid #fff3b0;
+  box-shadow: 0 0 8px rgba(255, 92, 168, 0.65);
+}
+
+
+/* ==========================================================================
+   16. Module 4: Royal Magic Wand Cursor, Canvas Stardust & Spell Charge FX
+   ========================================================================== */
+
+.mewni-wand-cursor,
+.mewni-fx-canvas {
+  display: none;
+}
+
+body[data-persona="alt"] .mewni-fx-canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 90;
+  pointer-events: none;
+}
+
+/* Custom Royal Magic Wand Cursor (Desktop Pointer Only) */
+@media (hover: hover) {
+  body[data-persona="alt"],
+  body[data-persona="alt"] * {
+    cursor: none !important;
+  }
+
+  body[data-persona="alt"] .mewni-wand-cursor {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 52px;
+    height: 52px;
+    z-index: 120;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate3d(-100px, -100px, 0);
+    transition: opacity 0.16s ease;
+    will-change: transform;
+  }
+
+  body[data-persona="alt"] .mewni-wand-cursor.is-visible {
+    opacity: 1;
+  }
+
+  /* Hotspot centered at (16px, 16px) — exact center of the heart crystal */
+  .mewni-wand-inner {
+    width: 100%;
+    height: 100%;
+    transform-origin: 16px 16px;
+    filter: drop-shadow(0 4px 10px rgba(255, 92, 168, 0.38));
+    transition: scale 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease;
+    will-change: transform;
+  }
+
+  @keyframes wandHaloSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .mewni-wand-halo {
+    transform-origin: 16px 16px;
+    animation: wandHaloSpin 9s linear infinite;
+  }
+
+  .mewni-wand-cursor.is-hovering .mewni-wand-inner {
+    scale: 1.12;
+    filter: drop-shadow(0 0 14px rgba(255, 209, 102, 0.9));
+  }
+
+  .mewni-wand-cursor.is-hovering .mewni-wand-halo {
+    animation-duration: 2.8s;
+  }
+
+  .mewni-wand-cursor.is-casting .mewni-wand-inner {
+    scale: 0.92;
+  }
+
+  .mewni-wand-cursor.is-charging .mewni-wand-inner {
+    scale: 1.22;
+    filter: drop-shadow(0 0 18px rgba(255, 92, 168, 0.95)) drop-shadow(0 0 28px rgba(114, 239, 221, 0.85));
+  }
+
+  .mewni-wand-cursor.is-charging .mewni-wand-halo {
+    animation-duration: 1.1s;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mewni-wand-halo {
+    animation: none !important;
+  }   
+}
+/* ==========================================================================
+   17. Module 5: "Dip Down" Golden-Pink Aura, Avatar Hearts & Star Rain
+   ========================================================================== */
+
+body[data-persona="alt"] .avatar-frame {
+  position: relative;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+}
+
+body[data-persona="alt"] .avatar-frame img {
+  border-radius: inherit;
+}
+
+/* Hai trái tim gắn đối xứng hai bên viền dưới khung avatar */
+.dipdown-hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+body[data-persona="alt"] .dipdown-hearts {
+  opacity: 0.85;
+}
+
+.dipdown-heart {
+  position: absolute;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  color: #ff5ca8;
+  filter: drop-shadow(0 0 4px rgba(255, 92, 168, 0.65));
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease, filter 0.3s ease;
+}
+
+.dipdown-heart.is-left {
+  left: -4px;
+  transform: rotate(-18deg) scale(0.95);
+}
+
+.dipdown-heart.is-right {
+  right: -4px;
+  transform: rotate(18deg) scale(0.95);
+}
+
+/* Trạng thái đang nhấn giữ 1.5s để tụ khí */
+body[data-persona="alt"] .avatar-frame.is-charging {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 3px rgba(255, 212, 71, 0.72),
+    0 0 24px rgba(255, 92, 168, 0.6);
+}
+
+body[data-persona="alt"] .avatar-frame.is-charging .dipdown-hearts {
+  opacity: 1;
+}
+
+body[data-persona="alt"] .avatar-frame.is-charging .dipdown-heart.is-left {
+  color: #ffd447;
+  transform: rotate(-18deg) scale(1.25);
+  filter: drop-shadow(0 0 8px #ffd447);
+}
+
+body[data-persona="alt"] .avatar-frame.is-charging .dipdown-heart.is-right {
+  color: #ffd447;
+  transform: rotate(18deg) scale(1.25);
+  filter: drop-shadow(0 0 8px #ffd447);
+}
+
+/* Trạng thái bùng nổ "Dip Down" (kéo dài 3 giây) */
+body[data-persona="alt"].is-dipping-down .avatar-frame {
+  animation: dipdownAvatarPulse 0.75s ease-in-out infinite alternate;
+  box-shadow:
+    0 0 0 3px #ffd447,
+    0 0 26px 6px rgba(255, 212, 71, 0.8),
+    0 0 48px 12px rgba(255, 92, 168, 0.68);
+}
+
+body[data-persona="alt"].is-dipping-down .dipdown-hearts {
+  opacity: 1;
+}
+
+body[data-persona="alt"].is-dipping-down .dipdown-heart {
+  color: #fff3b0;
+  filter:
+    drop-shadow(0 0 6px #ffd447)
+    drop-shadow(0 0 14px #ff5ca8)
+    drop-shadow(0 0 22px #ffd447);
+}
+
+body[data-persona="alt"].is-dipping-down .dipdown-heart.is-left {
+  animation: dipdownHeartLeft 0.55s ease-in-out infinite alternate;
+}
+
+body[data-persona="alt"].is-dipping-down .dipdown-heart.is-right {
+  animation: dipdownHeartRight 0.55s ease-in-out infinite alternate;
+}
+
+/* Luồng khí vàng kim - hồng phấn lan tỏa trên lưới Bento */
+body[data-persona="alt"].is-dipping-down .bento-grid {
+  animation: dipdownGridSurge 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+body[data-persona="alt"].is-dipping-down .bento-card {
+  animation:
+    cardRiseIn 0.55s var(--spring-ease) backwards,
+    dipdownCardAura 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Giữ nguyên delay gốc của cardRiseIn ở vế 1, chỉ chạy sóng hào quang ở vế 2 */
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(1) { animation-delay: 0.03s, 0s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(2) { animation-delay: 0.07s, 0.06s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(3) { animation-delay: 0.11s, 0.12s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(4) { animation-delay: 0.15s, 0.18s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(5) { animation-delay: 0.19s, 0.24s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(6) { animation-delay: 0.23s, 0.30s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(7) { animation-delay: 0.27s, 0.36s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(8) { animation-delay: 0.31s, 0.42s; }
+body[data-persona="alt"].is-dipping-down .bento-card:nth-child(9) { animation-delay: 0.35s, 0.48s; }
+
+@keyframes dipdownAvatarPulse {
+  from { transform: scale(1.03); }
+  to { transform: scale(1.07); }
+}
+
+@keyframes dipdownHeartLeft {
+  from { transform: rotate(-22deg) scale(1.32); }
+  to { transform: rotate(-12deg) scale(1.55); }
+}
+
+@keyframes dipdownHeartRight {
+  from { transform: rotate(22deg) scale(1.32); }
+  to { transform: rotate(12deg) scale(1.55); }
+}
+
+@keyframes dipdownGridSurge {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(255, 212, 71, 0));
+  }
+  18% {
+    filter: drop-shadow(0 0 28px rgba(255, 212, 71, 0.45)) drop-shadow(0 0 46px rgba(255, 92, 168, 0.35));
+  }
+  75% {
+    filter: drop-shadow(0 0 18px rgba(255, 212, 71, 0.28)) drop-shadow(0 0 32px rgba(255, 92, 168, 0.22));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(255, 212, 71, 0));
+  }
+}
+
+@keyframes dipdownCardAura {
+  0% {
+    border-color: rgba(255, 92, 168, 0.35);
+    box-shadow: 0 0 0 rgba(255, 212, 71, 0);
+  }
+  16% {
+    border-color: #ffd447;
+    box-shadow:
+      inset 0 0 22px rgba(255, 212, 71, 0.38),
+      0 0 24px rgba(255, 212, 71, 0.6),
+      0 0 40px rgba(255, 92, 168, 0.45);
+  }
+  55% {
+    border-color: #ff7eb9;
+    box-shadow:
+      inset 0 0 14px rgba(255, 92, 168, 0.28),
+      0 0 18px rgba(255, 92, 168, 0.45),
+      0 0 30px rgba(255, 212, 71, 0.3);
+  }
+  100% {
+    border-color: rgba(255, 92, 168, 0.35);
+    box-shadow: 0 0 0 rgba(255, 212, 71, 0);
+  }
+}
+
+/* Lớp mưa sao rơi quanh thẻ Bento */
+.dipdown-star-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  overflow: hidden;
+}
+
+.dipdown-star {
+  position: absolute;
+  top: -24px;
+  clip-path: polygon(
+    50% 0%, 62% 38%, 100% 50%, 62% 62%,
+    50% 100%, 38% 62%, 0% 50%, 38% 38%
+  );
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: dipdownStarFall var(--star-dur, 2.2s) cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--star-delay, 0s) forwards;
+}
+
+@keyframes dipdownStarFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translate3d(calc(var(--star-drift, 16px) * 0.25), 14vh, 0) rotate(70deg) scale(1.05);
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--star-drift, 16px), 88vh, 0) rotate(260deg) scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-persona="alt"].is-dipping-down .avatar-frame,
+  body[data-persona="alt"].is-dipping-down .dipdown-heart,
+  body[data-persona="alt"].is-dipping-down .bento-grid,
+  body[data-persona="alt"].is-dipping-down .bento-card,
+  .dipdown-star {
+    animation: none !important;
+  }
+}
+

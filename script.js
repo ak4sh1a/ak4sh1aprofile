@@ -56,7 +56,7 @@
     );
   }
 
-  // 3. Text Scramble Effect & Dual Persona Switcher
+  // 3. Text Scramble Effect & Dual Account Switcher
   const SCRAMBLE_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789_#';
   let scrambleFrameId = null;
 
@@ -96,12 +96,30 @@
     const avatarImg = $('#activeAvatarImg');
     const avatarFallback = $('#avatarFallback');
     const personaButtons = $$('[data-persona-btn]');
+    const portalRing = $('#portalRing');
 
     if (!titleEl || !personaButtons.length) return;
 
+    document.body.dataset.persona = 'main';
     scrambleText(titleEl, titleEl.dataset.text || 'ak4sh1a');
 
     let currentPersona = 'main';
+
+    function triggerPortalTransition(targetKey, btn, event) {
+      const rect = btn.getBoundingClientRect();
+      const originX = rect.width > 0 ? rect.left + rect.width / 2 : (event.clientX || window.innerWidth * 0.5);
+      const originY = rect.height > 0 ? rect.top + rect.height / 2 : (event.clientY || window.innerHeight * 0.5);
+
+      document.documentElement.style.setProperty('--portal-x', `${originX}px`);
+      document.documentElement.style.setProperty('--portal-y', `${originY}px`);
+      document.body.dataset.persona = targetKey;
+
+      if (portalRing) {
+        portalRing.classList.remove('is-opening', 'is-closing');
+        void portalRing.offsetWidth;
+        portalRing.classList.add(targetKey === 'alt' ? 'is-opening' : 'is-closing');
+      }
+    }
 
     personaButtons.forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -110,6 +128,8 @@
         const targetKey = btn.dataset.personaBtn;
         if (targetKey === currentPersona) return;
         currentPersona = targetKey;
+
+        triggerPortalTransition(targetKey, btn, e);
 
         const newName = btn.dataset.name || 'ak4sh1a';
         const newAvatar = btn.dataset.avatar || 'assets/av3.png';
@@ -179,6 +199,18 @@
 
     function updateTimers() {
       const now = Date.now();
+
+      const gmt7Date = new Date(now + 7 * 3600 * 1000);
+      const totalMins = gmt7Date.getUTCHours() * 60 + gmt7Date.getUTCMinutes();
+      let nextSky = 'night';
+      if (totalMins >= 300 && totalMins < 900) {
+        nextSky = 'day';      // 05:00 - 14:59
+      } else if (totalMins >= 900 && totalMins < 1110) {
+        nextSky = 'sunset';   // 15:00 - 18:29
+      }
+      if (document.body.dataset.sky !== nextSky) {
+        document.body.dataset.sky = nextSky;
+      }
 
       if (liveClockEl) {
         liveClockEl.textContent = hanoiFormatter.format(now);
@@ -574,7 +606,7 @@
         smoothValues[b] = prev * 0.25 + curr * 0.5 + next * 0.25;
       }
 
-      ctx.strokeStyle = '#b482e6';
+      const isMewni = document.body.dataset.persona === 'alt';
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
 
@@ -583,6 +615,10 @@
         const bandIdx = posInHalf < halfQuad ? posInHalf : halfQuad * 2 - 1 - posInHalf;
         const barLen = minBarLen + smoothValues[bandIdx] * maxBarLen;
         const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+
+        ctx.strokeStyle = isMewni
+          ? `hsl(${Math.round((i / bars) * 360)}, 90%, 68%)`
+          : '#b482e6';
 
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(angle) * innerRadius, cy + Math.sin(angle) * innerRadius);
@@ -888,6 +924,696 @@
     });
   }
 
+  
+// 9. Mewni Creatures Interaction (Laser Puppy - Click Trigger + 0 KB Laser SFX)
+  function initMewniCreatures() {
+    const puppyBtn = $('#laserPuppy');
+    if (!puppyBtn) return;
+
+    let laserTimer = null;
+    let sfxCtx = null;
+
+    function playLaserSfx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        if (!sfxCtx) {
+          sfxCtx = new AudioCtx();
+        }
+        if (sfxCtx.state === 'suspended') {
+          sfxCtx.resume();
+        }
+
+        const now = sfxCtx.currentTime;
+        const osc = sfxCtx.createOscillator();
+        const gain = sfxCtx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1250, now);
+        osc.frequency.exponentialRampToValueAtTime(260, now + 0.16);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.075, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
+
+        osc.connect(gain);
+        gain.connect(sfxCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } catch (_) {
+        // Ignore if browser blocks audio before interaction
+      }
+    }
+
+    function firePuppyLasers(e) {
+      if (e) e.stopPropagation();
+      if (document.body.dataset.persona !== 'alt') return;
+
+      puppyBtn.classList.remove('is-firing');
+      void puppyBtn.offsetWidth;
+      puppyBtn.classList.add('is-firing');
+
+      playLaserSfx();
+
+      clearTimeout(laserTimer);
+      laserTimer = setTimeout(() => {
+        puppyBtn.classList.remove('is-firing');
+      }, 450);
+    }
+
+    puppyBtn.addEventListener('click', firePuppyLasers);
+  
+  // Interactive Drag & Drop for Outer Frame Decorations (Excludes Laser Puppy)
+    const decorLayer = $('.mewni-creatures-layer');
+    if (!decorLayer) return;
+
+    const ornaments = Array.from(decorLayer.children);
+    let topZ = 20;
+    let cloudySquintTimer = null;
+
+    function triggerCloudySquint(cloudyEl, holdOpen) {
+      cloudyEl.classList.add('is-squinting');
+      clearTimeout(cloudySquintTimer);
+      if (!holdOpen) {
+        cloudySquintTimer = setTimeout(() => {
+          cloudyEl.classList.remove('is-squinting');
+        }, 1100);
+      }
+    }
+
+    ornaments.forEach((el) => {
+      let curX = 0;
+      let curY = 0;
+      let startX = 0;
+      let startY = 0;
+      let originLeft = 0;
+      let originTop = 0;
+      let itemW = 0;
+      let itemH = 0;
+      let activePointerId = null;
+      const isCloudy = el.classList.contains('mewni-cloudy');
+
+      el.addEventListener('pointerdown', (e) => {
+        if (document.body.dataset.persona !== 'alt') return;
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        e.stopPropagation();
+        activePointerId = e.pointerId;
+        el.setPointerCapture(e.pointerId);
+
+        // Elevate entire decoration layer above Bento Grid and keep it there permanently
+        decorLayer.classList.add('is-elevated');
+        el.style.zIndex = String(++topZ);
+        el.classList.add('is-dragging');
+
+        if (isCloudy) {
+          triggerCloudySquint(el, true);
+        }
+
+        const rect = el.getBoundingClientRect();
+        itemW = rect.width;
+        itemH = rect.height;
+        originLeft = rect.left - curX;
+        originTop = rect.top - curY;
+        startX = e.clientX;
+        startY = e.clientY;
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (activePointerId !== e.pointerId) return;
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        const minX = -originLeft;
+        const maxX = Math.max(minX, window.innerWidth - itemW - originLeft);
+        const minY = -originTop;
+        const maxY = Math.max(minY, window.innerHeight - itemH - originTop);
+
+        const nextX = Math.min(maxX, Math.max(minX, curX + dx));
+        const nextY = Math.min(maxY, Math.max(minY, curY + dy));
+
+        el.style.translate = `${nextX}px ${nextY}px`;
+      });
+
+      function endDrag(e) {
+        if (activePointerId !== e.pointerId) return;
+        activePointerId = null;
+
+        const parsed = (el.style.translate || '0px 0px').split(' ');
+        curX = parseFloat(parsed[0]) || 0;
+        curY = parseFloat(parsed[1]) || 0;
+
+        el.classList.remove('is-dragging');
+        if (el.hasPointerCapture(e.pointerId)) {
+          el.releasePointerCapture(e.pointerId);
+        }
+
+        if (isCloudy) {
+          triggerCloudySquint(el, false);
+        }
+      }
+
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+    });
+  
+  
+  }
+
+  // 10. Bento Cards Magic Book Ornaments & Interactive Details (Module 3.5 - Part 2)
+  function initBentoMewniDecor() {
+    const cards = Array.from(document.querySelectorAll('.bento-grid > .bento-card'));
+    if (!cards.length) return;
+
+    const suitWatermarks = [
+      // 1. Identity: Heart
+      '<svg viewBox="0 0 32 32"><path d="M16 28 C16 28 3 19 3 10.5 C3 6.5 6.2 4 10 4 C12.8 4 15 5.6 16 7.8 C17 5.6 19.2 4 22 4 C25.8 4 29 6.5 29 10.5 C29 19 16 28 16 28 Z" fill="#ff5ca8"/></svg>',
+      // 2. Arsenal: Wand Star
+      '<svg viewBox="0 0 32 32"><polygon points="16,2 20,11 30,12 22.5,19 24.5,29 16,24 7.5,29 9.5,19 2,12 12,11" fill="#f4a261"/></svg>',
+      // 3. Contact: Winged Envelope Heart
+      '<svg viewBox="0 0 32 32"><path d="M16 26 C16 26 5 18 5 11 C5 7.5 7.8 5 11 5 C13.2 5 15.1 6.3 16 8.2 C16.9 6.3 18.8 5 21 5 C24.2 5 27 7.5 27 11 C27 18 16 26 16 26 Z" fill="#4ea8de"/></svg>',
+      // 4. Interests: Crescent Moon
+      '<svg viewBox="0 0 32 32"><path d="M21 4 A12 12 0 1 0 28 22 A9.5 9.5 0 1 1 21 4 Z" fill="#9d4edd"/></svg>',
+      // 5. Competitive: Spade
+      '<svg viewBox="0 0 32 32"><path d="M16 3 C16 3 4 14 4 20.5 C4 24 6.8 26.5 10.2 26.5 C12.5 26.5 14.3 25.2 15 23.5 L13.5 29 L18.5 29 L17 23.5 C17.7 25.2 19.5 26.5 21.8 26.5 C25.2 26.5 28 24 28 20.5 C28 14 16 3 16 3 Z" fill="#7b2cbf"/></svg>',
+      // 6. Slot 06: Diamond
+      '<svg viewBox="0 0 32 32"><polygon points="16,2 28,16 16,30 4,16" fill="#ff758f"/></svg>',
+      // 7. Aimhub: Four-Point Sparkle
+      '<svg viewBox="0 0 32 32"><path d="M16 1 Q19 13 31 16 Q19 19 16 31 Q13 19 1 16 Q13 13 16 1 Z" fill="#0096c7"/></svg>',
+      // 8. My Secret: Club
+      '<svg viewBox="0 0 32 32"><path d="M16 4 C12.5 4 10 6.5 10 9.8 C10 11.4 10.7 12.8 11.8 13.8 C8.8 13.5 6 15.8 6 19 C6 22.2 8.6 24.6 11.8 24.6 C13.4 24.6 14.7 23.9 15.3 22.9 L14 29 L18 29 L16.7 22.9 C17.3 23.9 18.6 24.6 20.2 24.6 C23.4 24.6 26 22.2 26 19 C26 15.8 23.2 13.5 20.2 13.8 C21.3 12.8 22 11.4 22 9.8 C22 6.5 19.5 4 16 4 Z" fill="#d63384"/></svg>',
+      // 9. Audio Deck: Musical Star
+      '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff5ca8" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="#ff5ca8"/></svg>'
+    ];
+
+    // 1. Inject Inner Magic Book Frame, Holo Sheen & Suit Watermark into every card
+    cards.forEach((card, idx) => {
+      const deco = document.createElement('div');
+      deco.className = 'mewni-card-deco';
+      deco.setAttribute('aria-hidden', 'true');
+      deco.innerHTML = `
+        <div class="mewni-inner-border"></div>
+        <div class="mewni-holo-sheen"></div>
+        <div class="mewni-suit-watermark">${suitWatermarks[idx] || suitWatermarks[0]}</div>
+      `;
+      card.prepend(deco);
+    });
+
+    // 3. Card 6 (Slot 06): Add Handwritten Spell Progress Note
+    if (cards[5]) {
+      const note = document.createElement('div');
+      note.className = 'mewni-spell-sticky';
+      note.textContent = '✦ Spell in progress...';
+      cards[5].appendChild(note);
+    }
+
+    // 4. Card 8 (My Secret): Replace Default Lock with Magic Book Crystal Eye Lock
+    if (cards[7]) {
+      const firstSvg = cards[7].querySelector('svg');
+      if (firstSvg) {
+        cards[7].classList.add('has-crystal-lock');
+        const crystalLock = document.createElement('div');
+        crystalLock.className = 'mewni-crystal-lock';
+        crystalLock.setAttribute('aria-hidden', 'true');
+        crystalLock.innerHTML = `
+          <svg viewBox="0 0 36 36" width="34" height="34">
+            <path d="M12 15 V11 A6 6 0 0 1 24 11 V15" fill="none" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/>
+            <rect x="7" y="14" width="22" height="17" rx="5" fill="#ffd166" stroke="#b45309" stroke-width="2"/>
+            <ellipse cx="18" cy="22.5" rx="6.5" ry="4.2" fill="#fff5fa" stroke="#9d174d" stroke-width="1.4"/>
+            <circle cx="18" cy="22.5" r="2.4" fill="#ff5ca8"/>
+            <circle cx="17.2" cy="21.7" r="0.8" fill="#ffffff"/>
+          </svg>
+        `;
+        firstSvg.parentElement.insertBefore(crystalLock, firstSvg);
+      }
+    }
+
+    // 5. Card 9 (Audio Deck): Spinning Vinyl + Royal Wand Tonearm Sync
+    if (cards[8]) {
+      const deckCard = cards[8];
+      const coverImg = deckCard.querySelector('img');
+      if (coverImg && coverImg.parentElement) {
+        const coverWrap = coverImg.parentElement;
+        if (getComputedStyle(coverWrap).position === 'static') {
+          coverWrap.style.position = 'relative';
+        }
+        const wandArm = document.createElement('div');
+        wandArm.className = 'mewni-wand-tonearm';
+        wandArm.setAttribute('aria-hidden', 'true');
+        wandArm.innerHTML = `
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <line x1="27" y1="7" x2="11" y2="25" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="27" cy="7" r="3.5" fill="#ffd166" stroke="#b45309" stroke-width="1.4"/>
+            <polygon points="10,19 12,23 16,25 12,27 10,31 8,27 4,25 8,23" fill="#ff5ca8" stroke="#9d174d" stroke-width="1.2"/>
+          </svg>
+        `;
+        coverWrap.appendChild(wandArm);
+      }
+
+      const audioEl = document.querySelector('audio');
+      if (audioEl) {
+        const syncVinyl = () => {
+          deckCard.classList.toggle('is-vinyl-spinning', !audioEl.paused);
+        };
+        audioEl.addEventListener('play', syncVinyl);
+        audioEl.addEventListener('pause', syncVinyl);
+        audioEl.addEventListener('ended', syncVinyl);
+        syncVinyl();
+      }
+    }
+  }
+  // 11. Royal Magic Wand Cursor, Canvas Stardust & Spell Charge FX (Module 4)
+  function initMewniWandFX() {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasFinePointer = window.matchMedia('(hover: hover)').matches;
+
+    // 1. Hardware-Accelerated Overlay Canvas
+    const canvas = document.createElement('canvas');
+    canvas.className = 'mewni-fx-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let dpr = 1;
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+
+    // 2. Sculpted Royal Magic Wand Cursor (Star Butterfly S1 Design)
+    const wandCursor = document.createElement('div');
+    wandCursor.className = 'mewni-wand-cursor';
+    wandCursor.setAttribute('aria-hidden', 'true');
+    wandCursor.innerHTML = `
+      <div class="mewni-wand-inner" id="mewniWandInner">
+        <svg viewBox="0 0 56 56" width="52" height="52" overflow="visible">
+          <!-- Vòng định vị xoay -->
+          <g class="mewni-wand-halo">
+            <circle cx="16" cy="16" r="12" fill="none" stroke="#ff5ca8" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.9" />
+          </g>
+
+          <!-- 4 kim ngắm sắc hướng vào tâm (16,16) -->
+          <g fill="#ffffff" stroke="#1e1b4b" stroke-width="1.2" stroke-linejoin="round">
+            <polygon points="16,2 18,9.5 16,11.5 14,9.5" />
+            <polygon points="16,30 18,22.5 16,20.5 14,22.5" />
+            <polygon points="2,16 9.5,14 11.5,16 9.5,18" />
+            <polygon points="30,16 22.5,14 20.5,16 22.5,18" />
+          </g>
+
+          <!-- Điểm ruồi trung tâm -->
+          <circle cx="16" cy="16" r="2.2" fill="#72efdd" stroke="#1e1b4b" stroke-width="1.1" />
+        </svg>
+      </div>
+    `;
+    document.body.appendChild(wandCursor);
+    const wandInner = $('#mewniWandInner', wandCursor);
+
+    // 3. Particle Engine State
+    const PALETTE = ['#ffd166', '#ff5ca8', '#72efdd', '#e0aaff', '#ffffff', '#ff85c0'];
+    const MAX_PARTICLES = 140;
+    const particles = [];
+
+    let rafId = null;
+    let mouseX = -100;
+    let mouseY = -100;
+    let prevTrailX = -100;
+    let prevTrailY = -100;
+    let tiltAngle = 0;
+    let targetTilt = 0;
+    let isCharging = false;
+    let chargeStart = 0;
+    let lastChargeSpawn = 0;
+
+    function pushParticle(p) {
+      if (particles.length >= MAX_PARTICLES) {
+        particles.shift();
+      }
+      particles.push(p);
+      ensureLoop();
+    }
+
+    function spawnStardust(x, y, speedFactor = 1) {
+      if (prefersReducedMotion) return;
+      const types = ['star', 'dot', 'heart'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const angle = Math.random() * Math.PI * 2;
+      const spd = (0.25 + Math.random() * 0.75) * Math.min(1.8, speedFactor);
+
+      pushParticle({
+        type,
+        x: x + (Math.random() * 6 - 3),
+        y: y + (Math.random() * 6 - 3),
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd + 0.35, // Gentle downward drift
+        gravity: 0.015,
+        drag: 0.96,
+        size: type === 'dot' ? 2.4 + Math.random() * 2 : 4.5 + Math.random() * 3.5,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.08,
+        color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
+        life: 0,
+        maxLife: 26 + Math.floor(Math.random() * 18)
+      });
+    }
+
+    function spawnBurst(x, y, isSuper = false) {
+      if (document.body.dataset.persona !== 'alt') return;
+
+      // Expanding Shockwave Ring(s)
+      pushParticle({
+        type: 'ring',
+        x,
+        y,
+        radius: 6,
+        maxRadius: isSuper ? 86 : 46,
+        color: '#ff758f',
+        life: 0,
+        maxLife: isSuper ? 34 : 24
+      });
+
+      if (isSuper) {
+        pushParticle({
+          type: 'ring',
+          x,
+          y,
+          radius: 2,
+          maxRadius: 62,
+          color: '#72efdd',
+          life: 0,
+          maxLife: 30
+        });
+      }
+
+      if (prefersReducedMotion) return;
+
+      const count = isSuper ? 22 : 10;
+      for (let i = 0; i < count; i++) {
+        const baseAngle = (Math.PI * 2 * i) / count;
+        const angle = baseAngle + (Math.random() * 0.28 - 0.14);
+        const speed = isSuper
+          ? 2.4 + Math.random() * 3.8
+          : 1.6 + Math.random() * 2.4;
+        const type = i % 3 === 0 ? 'heart' : i % 2 === 0 ? 'star' : 'dot';
+
+        pushParticle({
+          type,
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          gravity: 0.025,
+          drag: 0.94,
+          size: type === 'dot' ? 3 + Math.random() * 2.5 : (isSuper ? 6.5 : 5.2) + Math.random() * 3.5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.14,
+          color: PALETTE[i % PALETTE.length],
+          life: 0,
+          maxLife: (isSuper ? 42 : 30) + Math.floor(Math.random() * 14)
+        });
+      }
+    }
+
+    function spawnChargeConverge(x, y) {
+      if (prefersReducedMotion) return;
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 34 + Math.random() * 18;
+      const sx = x + Math.cos(angle) * dist;
+      const sy = y + Math.sin(angle) * dist;
+
+      pushParticle({
+        type: 'dot',
+        x: sx,
+        y: sy,
+        vx: (x - sx) * 0.09,
+        vy: (y - sy) * 0.09,
+        gravity: 0,
+        drag: 0.98,
+        size: 2.8 + Math.random() * 2,
+        rot: 0,
+        vRot: 0,
+        color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
+        life: 0,
+        maxLife: 14
+      });
+    }
+
+    // 4. Canvas Shape Renderers
+    function drawSparkleStar(x, y, r, rot, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+
+      const inner = r * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.quadraticCurveTo(inner, -inner, r, 0);
+      ctx.quadraticCurveTo(inner, inner, 0, r);
+      ctx.quadraticCurveTo(-inner, inner, -r, 0);
+      ctx.quadraticCurveTo(-inner, -inner, 0, -r);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright white core glint
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHeart(x, y, r, rot, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+
+      const s = r * 0.11;
+      ctx.beginPath();
+      ctx.moveTo(0, 3 * s);
+      ctx.bezierCurveTo(-5 * s, -2 * s, -9 * s, 2 * s, 0, 8 * s);
+      ctx.bezierCurveTo(9 * s, 2 * s, 5 * s, -2 * s, 0, 3 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function tick(now) {
+      if (document.body.dataset.persona !== 'alt') {
+        particles.length = 0;
+        ctx.clearRect(0, 0, viewW, viewH);
+        rafId = null;
+        return;
+      }
+
+      // Smooth velocity tilt for wand cursor
+      if (hasFinePointer && wandInner) {
+        tiltAngle += (targetTilt - tiltAngle) * 0.22;
+        targetTilt *= 0.85;
+        wandCursor.style.transform = `translate3d(${mouseX - 16}px, ${mouseY - 16}px, 0)`;
+        wandInner.style.transform = `rotate(${tiltAngle.toFixed(2)}deg)`;
+      }
+
+      // Charge state feedback while holding pointer down
+      if (isCharging) {
+        const heldMs = now - chargeStart;
+        if (heldMs > 160 && hasFinePointer) {
+          wandCursor.classList.add('is-charging');
+        }
+        if (heldMs > 140 && now - lastChargeSpawn > 36) {
+          lastChargeSpawn = now;
+          spawnChargeConverge(mouseX, mouseY);
+        }
+      }
+
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life += 1;
+        if (p.life >= p.maxLife) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        const t = p.life / p.maxLife;
+        const alpha = 1 - t * t;
+
+        if (p.type === 'ring') {
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const curR = p.radius + (p.maxRadius - p.radius) * easeOut;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 2.2 * (1 - t * 0.6);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, curR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vRot;
+
+        const scale = t < 0.2 ? 0.5 + (t / 0.2) * 0.5 : 1 - (t - 0.2) * 0.45;
+        const r = p.size * Math.max(0.1, scale);
+
+        if (p.type === 'star') {
+          drawSparkleStar(p.x, p.y, r, p.rot, p.color, alpha);
+        } else if (p.type === 'heart') {
+          drawHeart(p.x, p.y, r, p.rot, p.color, alpha);
+        } else {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Stop animation loop completely when idle (0% idle CPU/GPU)
+      if (particles.length > 0 || isCharging || Math.abs(tiltAngle) > 0.08) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function ensureLoop() {
+      if (!rafId && document.body.dataset.persona === 'alt') {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    // 5. Pointer Events (Interpolated 200Hz Trail + Charge Release)
+    if (hasFinePointer) {
+      window.addEventListener(
+        'pointermove',
+        (e) => {
+          if (document.body.dataset.persona !== 'alt') return;
+
+          const nx = e.clientX;
+          const ny = e.clientY;
+
+          if (mouseX < 0) {
+            mouseX = prevTrailX = nx;
+            mouseY = prevTrailY = ny;
+          }
+
+          const dx = nx - mouseX;
+          mouseX = nx;
+          mouseY = ny;
+
+          targetTilt = Math.max(-18, Math.min(18, dx * 0.55));
+
+          if (!wandCursor.classList.contains('is-visible')) {
+            wandCursor.classList.add('is-visible');
+          }
+
+          const interactive = e.target.closest('button, a, input, [role="button"], .mewni-creatures-layer > *');
+          wandCursor.classList.toggle('is-hovering', Boolean(interactive));
+
+          // Interpolate trail particles along path so fast mouse flicks leave a smooth ribbon
+          const dist = Math.hypot(nx - prevTrailX, ny - prevTrailY);
+          if (dist >= 14) {
+            const steps = Math.min(4, Math.floor(dist / 14));
+            for (let s = 1; s <= steps; s++) {
+              const ratio = s / steps;
+              const ix = prevTrailX + (nx - prevTrailX) * ratio;
+              const iy = prevTrailY + (ny - prevTrailY) * ratio;
+              spawnStardust(ix, iy, dist / 24);
+            }
+            prevTrailX = nx;
+            prevTrailY = ny;
+          }
+
+          ensureLoop();
+        },
+        { passive: true }
+      );
+
+      document.addEventListener('pointerleave', () => {
+        wandCursor.classList.remove('is-visible');
+      });
+    }
+
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (document.body.dataset.persona !== 'alt') return;
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        mouseX = prevTrailX = e.clientX;
+        mouseY = prevTrailY = e.clientY;
+        isCharging = true;
+        chargeStart = performance.now();
+
+        if (hasFinePointer && e.pointerType !== 'touch') {
+          wandCursor.classList.add('is-visible', 'is-casting');
+        }
+        ensureLoop();
+      },
+      { passive: true }
+    );
+
+    function releaseCast(e) {
+      if (!isCharging) return;
+      const heldMs = performance.now() - chargeStart;
+      isCharging = false;
+
+      if (hasFinePointer) {
+        wandCursor.classList.remove('is-casting', 'is-charging');
+      }
+
+      if (document.body.dataset.persona === 'alt') {
+        const cx = typeof e.clientX === 'number' ? e.clientX : mouseX;
+        const cy = typeof e.clientY === 'number' ? e.clientY : mouseY;
+        spawnBurst(cx, cy, heldMs >= 320);
+      }
+    }
+
+    window.addEventListener('pointerup', releaseCast, { passive: true });
+    window.addEventListener('pointercancel', releaseCast, { passive: true });
+
+    // Clean up immediately when switching back to primary persona
+    const personaObserver = new MutationObserver(() => {
+      if (document.body.dataset.persona !== 'alt') {
+        isCharging = false;
+        particles.length = 0;
+        ctx.clearRect(0, 0, viewW, viewH);
+        wandCursor.classList.remove('is-visible', 'is-hovering', 'is-casting', 'is-charging');
+      }
+    });
+    personaObserver.observe(document.body, { attributes: true, attributeFilter: ['data-persona'] });
+  }
+  
+  
+  
+
+
   // Boot Sequence
   document.addEventListener('DOMContentLoaded', () => {
     initSpotlight();
@@ -897,5 +1623,296 @@
     initCopyEmail();
     initVinylPlayer();
     initAimTrainer();
+    initMewniCreatures();
+    initBentoMewniDecor();
+    initMewniWandFX();
+    initDipDownAndSynthFX();
+  
+/* ========================================================================
+     Module 5: 0 KB Web Audio Synth & "Dip Down" Avatar Hold (1.5s -> 3s FX)
+     ======================================================================== */
+  function initDipDownAndSynthFX() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let sfxCtx = null;
+    let chargeNodes = null;
+
+    function getSfxContext() {
+      if (!AudioCtx) return null;
+      if (!sfxCtx) {
+        sfxCtx = new AudioCtx();
+      }
+      if (sfxCtx.state === 'suspended') {
+        sfxCtx.resume().catch(() => {});
+      }
+      return sfxCtx;
+    }
+
+    // 1. Tiếng click cơ học gọn khi chuyển về ak4sh1a (main)
+    function playMainClick() {
+      const ctx = getSfxContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(980, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.042);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    // 2. Tiếng chuông lấp lánh (Arpeggio) khi sang acacya (alt) hoặc kích hoạt Dip Down
+    function playMagicArpeggio(isDipDown = false) {
+      const ctx = getSfxContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const notes = isDipDown
+        ? [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.00]
+        : [587.33, 739.99, 880.00, 1174.66, 1479.98];
+
+      const step = isDipDown ? 0.052 : 0.058;
+      const duration = isDipDown ? 0.68 : 0.48;
+
+      notes.forEach((freq, idx) => {
+        const start = now + idx * step;
+
+        const oscMain = ctx.createOscillator();
+        const gainMain = ctx.createGain();
+        oscMain.type = 'sine';
+        oscMain.frequency.setValueAtTime(freq, start);
+
+        gainMain.gain.setValueAtTime(0.0001, start);
+        gainMain.gain.linearRampToValueAtTime(isDipDown ? 0.11 : 0.085, start + 0.015);
+        gainMain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+        oscMain.connect(gainMain);
+        gainMain.connect(ctx.destination);
+        oscMain.start(start);
+        oscMain.stop(start + duration + 0.02);
+
+        const oscBell = ctx.createOscillator();
+        const gainBell = ctx.createGain();
+        oscBell.type = 'triangle';
+        oscBell.frequency.setValueAtTime(freq * 2, start);
+
+        gainBell.gain.setValueAtTime(0.0001, start);
+        gainBell.gain.linearRampToValueAtTime(isDipDown ? 0.032 : 0.022, start + 0.01);
+        gainBell.gain.exponentialRampToValueAtTime(0.0001, start + duration * 0.65);
+
+        oscBell.connect(gainBell);
+        gainBell.connect(ctx.destination);
+        oscBell.start(start);
+        oscBell.stop(start + duration * 0.7);
+      });
+    }
+
+    // Âm tụ năng lượng nhẹ trong 1.5s nhấn giữ avatar
+    function startChargeTone() {
+      const ctx = getSfxContext();
+      if (!ctx) return;
+      stopChargeTone();
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(523.25, now + 1.5);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.035, now + 1.45);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+
+      chargeNodes = { osc, gain };
+    }
+
+    function stopChargeTone() {
+      if (!chargeNodes || !sfxCtx) return;
+      try {
+        const now = sfxCtx.currentTime;
+        chargeNodes.gain.gain.cancelScheduledValues(now);
+        chargeNodes.gain.gain.setValueAtTime(Math.max(chargeNodes.gain.gain.value, 0.0001), now);
+        chargeNodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        chargeNodes.osc.stop(now + 0.07);
+      } catch (_) {}
+      chargeNodes = null;
+    }
+
+    // Bắt đúng thuộc tính data-persona của <body>
+    let lastPersona = document.body.dataset.persona || 'main';
+    const personaObserver = new MutationObserver(() => {
+      const currentPersona = document.body.dataset.persona || 'main';
+      if (currentPersona === lastPersona) return;
+      lastPersona = currentPersona;
+
+      if (currentPersona === 'alt') {
+        playMagicArpeggio(false);
+      } else {
+        cancelHold();
+        clearDipDown();
+        playMainClick();
+      }
+    });
+    personaObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-persona']
+    });
+
+    // 3. Thiết lập chế độ "Dip Down" trên .avatar-frame
+    const avatarFrame = document.querySelector('.avatar-frame');
+    if (!avatarFrame) return;
+
+    if (!avatarFrame.querySelector('.dipdown-hearts')) {
+      const heartsWrap = document.createElement('div');
+      heartsWrap.className = 'dipdown-hearts';
+      heartsWrap.setAttribute('aria-hidden', 'true');
+      heartsWrap.innerHTML = `
+        <svg class="dipdown-heart is-left" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        <svg class="dipdown-heart is-right" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+      `;
+      avatarFrame.appendChild(heartsWrap);
+    }
+
+    let holdTimer = null;
+    let dipDownTimer = null;
+    let starCleanupTimer = null;
+    let holdStartTime = 0;
+    let suppressNextAvatarClick = false;
+
+    function spawnStarRain() {
+      const existingLayer = document.querySelector('.dipdown-star-layer');
+      if (existingLayer) existingLayer.remove();
+      if (starCleanupTimer) clearTimeout(starCleanupTimer);
+
+      const layer = document.createElement('div');
+      layer.className = 'dipdown-star-layer';
+      layer.setAttribute('aria-hidden', 'true');
+
+      const grid = document.querySelector('.bento-grid');
+      const rect = grid ? grid.getBoundingClientRect() : { left: 0, width: window.innerWidth };
+      const minX = Math.max(8, rect.left - 24);
+      const spanX = Math.min(window.innerWidth - 16, rect.width + 48);
+
+      const palette = ['#ffd447', '#ff5ca8', '#ffe680', '#ff85c0', '#ffffff'];
+      const starCount = 46;
+
+      for (let i = 0; i < starCount; i++) {
+        const star = document.createElement('span');
+        star.className = 'dipdown-star';
+
+        const size = 7 + Math.random() * 11;
+        const left = minX + Math.random() * spanX;
+        const delay = Math.random() * 1.45;
+        const duration = 1.65 + Math.random() * 1.05;
+        const drift = (Math.random() - 0.5) * 70;
+        const color = palette[i % palette.length];
+
+        star.style.width = `${size}px`;
+        star.style.height = `${size}px`;
+        star.style.left = `${left}px`;
+        star.style.backgroundColor = color;
+        star.style.boxShadow = `0 0 10px ${color}`;
+        star.style.setProperty('--star-delay', `${delay.toFixed(2)}s`);
+        star.style.setProperty('--star-dur', `${duration.toFixed(2)}s`);
+        star.style.setProperty('--star-drift', `${drift.toFixed(1)}px`);
+
+        layer.appendChild(star);
+      }
+
+      document.body.appendChild(layer);
+      starCleanupTimer = setTimeout(() => {
+        layer.remove();
+      }, 3600);
+    }
+
+    function clearDipDown() {
+      if (dipDownTimer) {
+        clearTimeout(dipDownTimer);
+        dipDownTimer = null;
+      }
+      document.body.classList.remove('is-dipping-down');
+    }
+
+    function triggerDipDown() {
+      if (document.body.dataset.persona !== 'alt') return;
+
+      suppressNextAvatarClick = true;
+      avatarFrame.classList.remove('is-charging');
+      stopChargeTone();
+      clearDipDown();
+
+      void document.body.offsetWidth;
+
+      document.body.classList.add('is-dipping-down');
+      playMagicArpeggio(true);
+      spawnStarRain();
+
+      dipDownTimer = setTimeout(() => {
+        document.body.classList.remove('is-dipping-down');
+      }, 3000);
+    }
+
+    function cancelHold() {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      if (holdStartTime && performance.now() - holdStartTime > 260) {
+        suppressNextAvatarClick = true;
+      }
+      holdStartTime = 0;
+      avatarFrame.classList.remove('is-charging');
+      stopChargeTone();
+    }
+
+    avatarFrame.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (document.body.dataset.persona !== 'alt') return;
+
+      cancelHold();
+      suppressNextAvatarClick = false;
+      holdStartTime = performance.now();
+      avatarFrame.classList.add('is-charging');
+      startChargeTone();
+
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        triggerDipDown();
+      }, 1500);
+    });
+
+    avatarFrame.addEventListener('click', (e) => {
+      if (suppressNextAvatarClick) {
+        suppressNextAvatarClick = false;
+        e.stopPropagation();
+      }
+    });
+
+    avatarFrame.addEventListener('pointerup', cancelHold);
+    avatarFrame.addEventListener('pointerleave', cancelHold);
+    avatarFrame.addEventListener('pointercancel', cancelHold);
+    avatarFrame.addEventListener('contextmenu', (e) => {
+      if (document.body.dataset.persona === 'alt') e.preventDefault();
+    });
+  }
+
   });
 })();
