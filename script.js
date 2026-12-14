@@ -1857,8 +1857,339 @@
     avatarFrame.addEventListener('contextmenu', (e) => {
       if (document.body.dataset.persona === 'alt') e.preventDefault();
     });
+  
+  
+  
   }
  
+  // 12. Modular Bento Interaction SFX (0 KB Web Audio — Dual Persona)
+  function initBentoSfx() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const MUTE_KEY = 'ak4sh1a_sfx_muted';
+    let sfxCtx = null;
+    let compressor = null;
+    let masterGain = null;
+    let isMuted = localStorage.getItem(MUTE_KEY) === 'true';
+    let lastHoverAt = 0;
+    let aimCombo = 0;
+
+    const isAlt = () => document.body.dataset.persona === 'alt';
+    const randPitch = (spread = 0.04) => 1 + (Math.random() * 2 - 1) * spread;
+
+    function ensureGraph() {
+      if (!sfxCtx) {
+        sfxCtx = new AudioCtx();
+        compressor = sfxCtx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, sfxCtx.currentTime);
+        compressor.knee.setValueAtTime(18, sfxCtx.currentTime);
+        compressor.ratio.setValueAtTime(6, sfxCtx.currentTime);
+        compressor.attack.setValueAtTime(0.003, sfxCtx.currentTime);
+        compressor.release.setValueAtTime(0.12, sfxCtx.currentTime);
+
+        masterGain = sfxCtx.createGain();
+        masterGain.gain.setValueAtTime(isMuted ? 0 : 0.85, sfxCtx.currentTime);
+
+        compressor.connect(masterGain);
+        masterGain.connect(sfxCtx.destination);
+      }
+      return sfxCtx;
+    }
+
+    function unlock() {
+      const c = ensureGraph();
+      if (c && c.state === 'suspended') {
+        c.resume().catch(() => {});
+      }
+      return c;
+    }
+
+    ['pointerdown', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, unlock, { once: true, capture: true, passive: true });
+    });
+
+    function getCtx(allowCreate = true) {
+      if (isMuted) return null;
+      const c = allowCreate ? unlock() : sfxCtx;
+      if (!c) return null;
+      if (!allowCreate && c.state !== 'running') return null;
+      return c;
+    }
+
+    function tone(c, {
+      type = 'sine',
+      freq = 440,
+      endFreq = null,
+      start = 0,
+      dur = 0.08,
+      gain = 0.08,
+      attack = 0.005,
+      filterFreq = null
+    }) {
+      const t0 = c.currentTime + start;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq), t0);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+      }
+
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(gain, t0 + Math.min(attack, dur * 0.4));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      if (filterFreq) {
+        const filter = c.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(filterFreq, t0);
+        osc.connect(filter);
+        filter.connect(g);
+      } else {
+        osc.connect(g);
+      }
+
+      g.connect(compressor);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    }
+
+    // Phím M để bật/tắt nhanh UI SFX
+    window.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() !== 'm' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target.isContentEditable) return;
+
+      isMuted = !isMuted;
+      localStorage.setItem(MUTE_KEY, String(isMuted));
+      if (masterGain && sfxCtx) {
+        masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.85, sfxCtx.currentTime, 0.015);
+      }
+      showToast(isMuted ? 'UI Sound FX: Muted (M)' : 'UI Sound FX: Active (M)');
+    });
+
+    // 1. Hover thẻ Bento & nút điều khiển
+    function playHover(scale = 1) {
+      const now = performance.now();
+      if (now - lastHoverAt < 55) return;
+      lastHoverAt = now;
+
+      const c = getCtx(false);
+      if (!c) return;
+      const p = randPitch(0.045);
+
+      if (isAlt()) {
+        tone(c, { type: 'sine', freq: 520 * p, endFreq: 920 * p, dur: 0.042, gain: 0.036 * scale, attack: 0.004 });
+        tone(c, { type: 'triangle', freq: 1568 * p, start: 0.012, dur: 0.045, gain: 0.014 * scale, attack: 0.004 });
+      } else {
+        tone(c, { type: 'triangle', freq: 145 * p, endFreq: 58 * p, dur: 0.028, gain: 0.042 * scale, attack: 0.002, filterFreq: 680 });
+        tone(c, { type: 'sine', freq: 2150 * p, endFreq: 1350 * p, dur: 0.016, gain: 0.012 * scale, attack: 0.001 });
+      }
+    }
+
+    $$('.bento-card, .persona-tab, .quick-copy-btn, .tracker-card, .sub-bento-card, .social-row, .mini-play-btn, .mini-disc-btn, .deck-btn, .deck-play-main, .modal-close')
+      .forEach((el) => {
+        el.addEventListener('pointerenter', (e) => {
+          if (e.pointerType === 'touch') return;
+          playHover(el.classList.contains('bento-card') ? 1 : 0.72);
+        }, { passive: true });
+      });
+
+    // 2. Mở / Đóng Modal (bắt trực tiếp qua trạng thái is-open của #modalBackdrop)
+    const backdrop = $('#modalBackdrop');
+    if (backdrop) {
+      let wasOpen = backdrop.classList.contains('is-open');
+      const modalObs = new MutationObserver(() => {
+        const isOpen = backdrop.classList.contains('is-open');
+        if (isOpen === wasOpen) return;
+        wasOpen = isOpen;
+
+        const c = getCtx(true);
+        if (!c) return;
+
+        if (isOpen) {
+          const activePanel = $('.modal-panel.is-active');
+          if (activePanel && activePanel.id === 'panel-secret') {
+            if (isAlt()) {
+              [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((f, i) => {
+                tone(c, { type: 'sine', freq: f, start: i * 0.042, dur: 0.24, gain: 0.068 });
+                tone(c, { type: 'triangle', freq: f * 2, start: i * 0.042, dur: 0.16, gain: 0.018 });
+              });
+            } else {
+              [110, 130.81, 164.81, 220].forEach((f, i) => {
+                tone(c, { type: 'sawtooth', freq: f, endFreq: f * 1.01, start: i * 0.05, dur: 0.26, gain: 0.045, filterFreq: 850 });
+              });
+            }
+            return;
+          }
+
+          if (isAlt()) {
+            tone(c, { type: 'sine', freq: 360, endFreq: 760, dur: 0.075, gain: 0.075, attack: 0.005 });
+            [1046.5, 1318.51, 1567.98, 2093.0].forEach((freq, idx) => {
+              const st = 0.02 + idx * 0.034;
+              tone(c, { type: 'sine', freq, start: st, dur: 0.22, gain: 0.065, attack: 0.006 });
+              tone(c, { type: 'triangle', freq: freq * 1.5, start: st, dur: 0.14, gain: 0.018, attack: 0.005 });
+            });
+          } else {
+            tone(c, { type: 'sine', freq: 162, endFreq: 44, dur: 0.17, gain: 0.14, attack: 0.004 });
+            tone(c, { type: 'triangle', freq: 622.25, start: 0.01, dur: 0.14, gain: 0.048, attack: 0.004, filterFreq: 1600 });
+            tone(c, { type: 'sine', freq: 932.33, start: 0.028, dur: 0.16, gain: 0.036, attack: 0.005, filterFreq: 1800 });
+          }
+        } else {
+          if (isAlt()) {
+            [987.77, 783.99, 587.33].forEach((freq, idx) => {
+              tone(c, { type: 'sine', freq, start: idx * 0.03, dur: 0.12, gain: 0.055, attack: 0.004 });
+            });
+          } else {
+            tone(c, { type: 'sine', freq: 118, endFreq: 38, dur: 0.12, gain: 0.11, attack: 0.003, filterFreq: 420 });
+          }
+        }
+      });
+      modalObs.observe(backdrop, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // 3. Ô Slot 06 (Coming Soon / Spell in progress)
+    const slotCard = $('.card-slot');
+    if (slotCard) {
+      slotCard.addEventListener('click', () => {
+        const c = getCtx(true);
+        if (!c) return;
+        if (isAlt()) {
+          tone(c, { type: 'triangle', freq: 330, endFreq: 470, dur: 0.085, gain: 0.075, attack: 0.005 });
+          tone(c, { type: 'triangle', freq: 290, endFreq: 420, start: 0.085, dur: 0.11, gain: 0.075, attack: 0.005 });
+        } else {
+          tone(c, { type: 'sine', freq: 96, endFreq: 58, dur: 0.06, gain: 0.12, attack: 0.002 });
+          tone(c, { type: 'sine', freq: 88, endFreq: 52, start: 0.075, dur: 0.07, gain: 0.11, attack: 0.002 });
+        }
+      });
+    }
+
+    // 4. Copy Email
+    $$('[data-copy-email]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = getCtx(true);
+        if (!c) return;
+        if (isAlt()) {
+          tone(c, { type: 'sine', freq: 1046.5, dur: 0.15, gain: 0.075, attack: 0.004 });
+          tone(c, { type: 'triangle', freq: 2093.0, dur: 0.11, gain: 0.022, attack: 0.004 });
+          tone(c, { type: 'sine', freq: 1567.98, start: 0.065, dur: 0.22, gain: 0.08, attack: 0.004 });
+        } else {
+          tone(c, { type: 'triangle', freq: 587.33, dur: 0.07, gain: 0.075, attack: 0.003, filterFreq: 1900 });
+          tone(c, { type: 'sine', freq: 880.0, start: 0.055, dur: 0.12, gain: 0.07, attack: 0.003, filterFreq: 2100 });
+        }
+      });
+    });
+
+    // 5. Audio Deck Play/Pause & Loop
+    const audioEl = $('#bgAudioPlayer');
+    [$('#barPlayBtn'), $('#deckPlayBtn')].forEach((btn) => {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        const c = getCtx(true);
+        if (!c) return;
+        const willPlay = audioEl ? audioEl.paused : true;
+        if (isAlt()) {
+          tone(c, {
+            type: 'sine',
+            freq: willPlay ? 880 : 784,
+            endFreq: willPlay ? 1318.51 : 523.25,
+            dur: 0.09,
+            gain: 0.065
+          });
+        } else if (willPlay) {
+          tone(c, { type: 'sine', freq: 65, endFreq: 165, dur: 0.11, gain: 0.11, attack: 0.005 });
+          tone(c, { type: 'triangle', freq: 720, endFreq: 260, dur: 0.03, gain: 0.06, filterFreq: 1500 });
+        } else {
+          tone(c, { type: 'sine', freq: 150, endFreq: 55, dur: 0.095, gain: 0.1, attack: 0.003 });
+        }
+      }, { capture: true });
+    });
+
+    const loopBtn = $('#deckLoopBtn');
+    if (loopBtn) {
+      loopBtn.addEventListener('click', () => {
+        const c = getCtx(true);
+        if (!c) return;
+        if (isAlt()) {
+          tone(c, { type: 'sine', freq: 784, endFreq: 1174.66, dur: 0.06, gain: 0.065, attack: 0.004 });
+        } else {
+          tone(c, { type: 'triangle', freq: 420, endFreq: 130, dur: 0.038, gain: 0.075, attack: 0.002, filterFreq: 1400 });
+        }
+      });
+    }
+
+    // 6. Mini Aim Trainer (Gridshot)
+    const aimArena = $('#aimArena');
+    const aimOverlay = $('#aimOverlay');
+    const aimStartBtn = $('#aimStartBtn');
+
+    if (aimStartBtn) {
+      aimStartBtn.addEventListener('click', () => {
+        aimCombo = 0;
+        const c = getCtx(true);
+        if (!c) return;
+        if (isAlt()) {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            tone(c, { type: 'sine', freq: f, start: i * 0.045, dur: 0.14, gain: 0.07 });
+          });
+        } else {
+          tone(c, { type: 'triangle', freq: 440, dur: 0.06, gain: 0.08, filterFreq: 1600 });
+          tone(c, { type: 'sine', freq: 880, start: 0.07, dur: 0.12, gain: 0.085, filterFreq: 2000 });
+        }
+      });
+    }
+
+    if (aimArena) {
+      aimArena.addEventListener('pointerdown', (e) => {
+        if (aimOverlay && !aimOverlay.classList.contains('is-hidden')) return;
+        const c = getCtx(true);
+        if (!c) return;
+
+        if (e.target.closest('.aim-target')) {
+          aimCombo += 1;
+          if (isAlt()) {
+            const scale = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
+            const note = scale[(aimCombo - 1) % scale.length];
+            tone(c, { type: 'sine', freq: 660, endFreq: 1320, dur: 0.048, gain: 0.075, attack: 0.002 });
+            tone(c, { type: 'sine', freq: note, start: 0.012, dur: 0.16, gain: 0.065, attack: 0.004 });
+          } else {
+            const p = randPitch(0.03);
+            tone(c, { type: 'triangle', freq: 1850 * p, endFreq: 310 * p, dur: 0.042, gain: 0.095, attack: 0.001, filterFreq: 2600 });
+            tone(c, { type: 'sine', freq: 145, endFreq: 48, dur: 0.055, gain: 0.11, attack: 0.002 });
+          }
+        } else if (e.target === aimArena) {
+          aimCombo = 0;
+          if (isAlt()) {
+            tone(c, { type: 'sine', freq: 310, endFreq: 195, dur: 0.065, gain: 0.055, attack: 0.003 });
+          } else {
+            tone(c, { type: 'sine', freq: 112, endFreq: 62, dur: 0.05, gain: 0.08, attack: 0.002 });
+          }
+        }
+      }, { capture: true });
+    }
+
+    // 7. Chạm / kéo sticker Mewni quanh khung Bento (Cloudy, bướm, sao, vương miện)
+    $$('.mewni-creatures-layer > *').forEach((el) => {
+      const isCloudy = el.classList.contains('mewni-cloudy');
+      el.addEventListener('pointerdown', () => {
+        if (!isAlt()) return;
+        const c = getCtx(true);
+        if (!c) return;
+        const p = randPitch(0.06);
+
+        if (isCloudy) {
+          tone(c, { type: 'sine', freq: 560 * p, endFreq: 940 * p, dur: 0.075, gain: 0.075, attack: 0.005 });
+          tone(c, { type: 'sine', freq: 940 * p, endFreq: 720 * p, start: 0.065, dur: 0.085, gain: 0.06, attack: 0.004 });
+        } else {
+          tone(c, { type: 'sine', freq: 1174.66 * p, dur: 0.14, gain: 0.055, attack: 0.004 });
+          tone(c, { type: 'triangle', freq: 1760 * p, start: 0.025, dur: 0.15, gain: 0.032, attack: 0.004 });
+        }
+      }, { passive: true });
+    });
+  }
+
 
   // Boot Sequence
   document.addEventListener('DOMContentLoaded', () => {
@@ -1873,5 +2204,6 @@
     initBentoMewniDecor();
     initMewniWandFX();
     initDipDownAndSynthFX();
+    initBentoSfx();
   });
 })();
