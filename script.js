@@ -1905,18 +1905,31 @@
       return c;
     }
 
-    ['pointerdown', 'keydown'].forEach((evt) => {
-      window.addEventListener(evt, unlock, { once: true, capture: true, passive: true });
+    // Khởi tạo sẵn audio graph lúc load (nếu trình duyệt đã cấp quyền MEI thì hover kêu luôn không cần click)
+    if (!isMuted) {
+      ensureGraph();
+    }
+
+    const onFirstGesture = () => {
+      const c = unlock();
+      if (c && c.state === 'running') {
+        ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+          window.removeEventListener(evt, onFirstGesture, { capture: true });
+        });
+      }
+    };
+
+    ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, onFirstGesture, { capture: true, passive: true });
     });
 
     function getCtx(allowCreate = true) {
       if (isMuted) return null;
-      const c = allowCreate ? unlock() : sfxCtx;
+      const c = allowCreate ? unlock() : ensureGraph();
       if (!c) return null;
       if (!allowCreate && c.state !== 'running') return null;
       return c;
     }
-
     function tone(c, {
       type = 'sine',
       freq = 440,
