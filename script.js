@@ -1151,9 +1151,8 @@
 
     if (cards[8]) {
       const deckCard = cards[8];
-      const coverImg = deckCard.querySelector('img');
-      if (coverImg && coverImg.parentElement) {
-        const coverWrap = coverImg.parentElement;
+      const coverWrap = deckCard.querySelector('.mini-disc-btn');
+      if (coverWrap) {
         if (getComputedStyle(coverWrap).position === 'static') {
           coverWrap.style.position = 'relative';
         }

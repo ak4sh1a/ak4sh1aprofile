@@ -2773,6 +2773,49 @@ body[data-persona="alt"].is-dipping-down .bento-card:nth-child(9) { animation-de
   }
 }
 
+
+/* ==========================================================================
+   19. Smooth Anti-Jitter Vinyl Rotation & Anti-Drag Fix
+   ========================================================================== */
+
+@keyframes vinylSpinSmooth {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(0, 0, 0) rotate(360deg);
+  }
+}
+
+.mini-disc {
+  animation: vinylSpinSmooth 18s linear infinite !important;
+  animation-play-state: paused !important;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+}
+
+.vinyl-disc {
+  animation: vinylSpinSmooth 22s linear infinite !important;
+  animation-play-state: paused !important;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+}
+
+.mini-disc.is-spinning,
+.vinyl-disc.is-spinning {
+  animation-play-state: running !important;
+}
+
+.mini-disc img,
+.vinyl-label img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
