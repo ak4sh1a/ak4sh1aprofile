@@ -6,6 +6,26 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
 
+  // Shared Single Web Audio Context (Prevents multiple-context stutter/limits)
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let sharedAudioCtx = null;
+
+  function getSharedAudioContext() {
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  }
+
+  // Pause background loops when tab is hidden
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('is-tab-hidden', document.hidden);
+  });
+
   // 1. Toast Notification Helper
   const toastEl = $('#toast');
   let toastTimer = null;
@@ -20,31 +40,51 @@
     }, 2400);
   }
 
-  // 2. GPU Cursor Spotlight & Card Radial Glow (Desktop Pointer Only)
+  // 2. GPU Cursor Spotlight & Cached Card Radial Glow (Desktop Pointer Only)
   function initSpotlight() {
     if (!window.matchMedia('(hover: hover)').matches) return;
 
     const root = document.documentElement;
     const cards = $$('.bento-card');
+    let cardRects = [];
     let pointerX = window.innerWidth * 0.5;
     let pointerY = window.innerHeight * 0.5;
     let rafPending = false;
 
+    function refreshCardRects() {
+      cardRects = cards.map((card) => {
+        const r = card.getBoundingClientRect();
+        return { el: card, left: r.left, top: r.top };
+      });
+    }
+
     function updateGlowPositions() {
+      rafPending = false;
+      if (document.body.dataset.persona === 'alt' || document.body.classList.contains('modal-open')) {
+        return;
+      }
+
       root.style.setProperty('--mouse-x', `${pointerX}px`);
       root.style.setProperty('--mouse-y', `${pointerY}px`);
 
-      for (let i = 0; i < cards.length; i++) {
-        const rect = cards[i].getBoundingClientRect();
-        cards[i].style.setProperty('--card-x', `${pointerX - rect.left}px`);
-        cards[i].style.setProperty('--card-y', `${pointerY - rect.top}px`);
+      for (let i = 0; i < cardRects.length; i++) {
+        const item = cardRects[i];
+        item.el.style.setProperty('--card-x', `${pointerX - item.left}px`);
+        item.el.style.setProperty('--card-y', `${pointerY - item.top}px`);
       }
-      rafPending = false;
     }
+
+    refreshCardRects();
+    setTimeout(refreshCardRects, 700);
+    window.addEventListener('resize', refreshCardRects, { passive: true });
+    window.addEventListener('scroll', refreshCardRects, { passive: true });
 
     window.addEventListener(
       'pointermove',
       (e) => {
+        if (document.body.dataset.persona === 'alt' || document.body.classList.contains('modal-open')) {
+          return;
+        }
         pointerX = e.clientX;
         pointerY = e.clientY;
         if (!rafPending) {
@@ -103,6 +143,13 @@
     document.body.dataset.persona = 'main';
     scrambleText(titleEl, titleEl.dataset.text || 'ak4sh1a');
 
+    // Preload active Mewni sky image when browser is idle so first portal open never hitches
+    setTimeout(() => {
+      const sky = document.body.dataset.sky || 'day';
+      const img = new Image();
+      img.src = `assets/mewni-${sky}.jpg`;
+    }, 1200);
+
     let currentPersona = 'main';
 
     function triggerPortalTransition(targetKey, btn, event) {
@@ -158,7 +205,6 @@
           });
         }
 
-        // Switch to dedicated single track for active persona & auto-pause
         if (typeof window.__setPersonaTrack === 'function') {
           window.__setPersonaTrack(targetKey === 'alt' ? 1 : 0);
         }
@@ -204,9 +250,9 @@
       const totalMins = gmt7Date.getUTCHours() * 60 + gmt7Date.getUTCMinutes();
       let nextSky = 'night';
       if (totalMins >= 300 && totalMins < 900) {
-        nextSky = 'day';      // 05:00 - 14:59
+        nextSky = 'day';
       } else if (totalMins >= 900 && totalMins < 1110) {
-        nextSky = 'sunset';   // 15:00 - 18:29
+        nextSky = 'sunset';
       }
       if (document.body.dataset.sky !== nextSky) {
         document.body.dataset.sky = nextSky;
@@ -291,6 +337,9 @@
 
       if (activePanelName === 'secret' && secretFrame) {
         secretFrame.src = '';
+      }
+      if (activePanelName === 'aim' && typeof window.stopAimSession === 'function') {
+        window.stopAimSession();
       }
 
       activePanelName = null;
@@ -445,15 +494,13 @@
         title: 'Minor Falls',
         artist: 'Pepitos',
         src: encodeURI('assets/Minor Falls - Pepitos.mp3'),
-        cover: 'assets/av3.png',
-        blobUrl: null
+        cover: 'assets/av3.png'
       },
       {
         title: 'Someone Special',
         artist: 'tomatoism',
         src: encodeURI('assets/Someone Special - tomatoism.mp3'),
-        cover: 'assets/acacyacyacyacyacyacyacyacyacyann.jpg',
-        blobUrl: null
+        cover: 'assets/acacyacyacyacyacyacyacyacyacyann.jpg'
       }
     ];
 
@@ -482,15 +529,14 @@
 
     let currentIndex = 0;
     let loadedTrackIndex = -1;
-    let audioCtx = null;
     let analyser = null;
     let dataArray = null;
+    let graphConnected = false;
     let rafId = null;
     let isPlayPending = false;
     let lastToggleAt = 0;
     let switchGen = 0;
 
-    // Single-track mode: hide queue & prev/next controls so tracks never cross-switch
     if (playlistEl) {
       playlistEl.innerHTML = '';
       playlistEl.style.display = 'none';
@@ -498,7 +544,6 @@
     if (deckPrevBtn) deckPrevBtn.style.display = 'none';
     if (deckNextBtn) deckNextBtn.style.display = 'none';
 
-    // Default to looping the active persona's single track
     audio.loop = true;
     if (deckLoopBtn) deckLoopBtn.classList.add('is-active');
 
@@ -552,11 +597,10 @@
     }
 
     function setupAudioGraph() {
-      if (audioCtx || !ctx) return;
+      if (graphConnected || !ctx) return;
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        audioCtx = new AudioCtx();
+        const audioCtx = getSharedAudioContext();
+        if (!audioCtx) return;
         const source = audioCtx.createMediaElementSource(audio);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 128;
@@ -564,8 +608,8 @@
         source.connect(analyser);
         analyser.connect(audioCtx.destination);
         dataArray = new Uint8Array(analyser.frequencyBinCount);
+        graphConnected = true;
       } catch {
-        audioCtx = null;
         analyser = null;
       }
     }
@@ -628,24 +672,17 @@
     }
 
     function spectrumLoop() {
-      if (audio.paused) {
+      if (audio.paused || document.hidden) {
         rafId = null;
-        drawSpectrumFrame(false);
+        if (audio.paused) drawSpectrumFrame(false);
         return;
       }
-      drawSpectrumFrame(true);
+      // Only draw spectrum when Audio modal is actually visible
+      const audioPanel = $('#panel-audio');
+      if (audioPanel && audioPanel.classList.contains('is-active')) {
+        drawSpectrumFrame(true);
+      }
       rafId = requestAnimationFrame(spectrumLoop);
-    }
-
-    async function resolveTrackUrl(track) {
-      if (track.blobUrl) return track.blobUrl;
-      if (window.location.protocol === 'file:') return track.src;
-
-      const res = await fetch(track.src);
-      if (!res.ok) throw new Error('Audio fetch failed');
-      const blob = await res.blob();
-      track.blobUrl = URL.createObjectURL(blob);
-      return track.blobUrl;
     }
 
     async function playAudio(gen = switchGen) {
@@ -655,23 +692,13 @@
 
       try {
         const track = PERSONA_TRACKS[currentIndex];
-        const playableUrl = await resolveTrackUrl(track);
-
-        if (gen !== switchGen) {
-          isPlayPending = false;
-          syncPlayState(false);
-          return;
-        }
-
-        if (loadedTrackIndex !== currentIndex || audio.src !== playableUrl) {
-          audio.src = playableUrl;
+        if (loadedTrackIndex !== currentIndex) {
+          audio.src = track.src;
           loadedTrackIndex = currentIndex;
         }
 
         setupAudioGraph();
-        if (audioCtx && audioCtx.state === 'suspended') {
-          await audioCtx.resume();
-        }
+        getSharedAudioContext();
 
         await audio.play();
         isPlayPending = false;
@@ -752,7 +779,6 @@
       if (durTimeEl) durTimeEl.textContent = fmtTime(dur);
     });
 
-    // When loop is toggled off and the track ends, stop cleanly on the same track
     audio.addEventListener('ended', () => {
       if (!audio.loop) {
         audio.pause();
@@ -924,68 +950,54 @@
     });
   }
 
-  
-// 9. Mewni Creatures Interaction (Laser Puppy - Click Trigger + 0 KB Laser SFX)
+  // 9. Mewni Creatures Interaction (Laser Puppy + Hardware-Accelerated Drag & Drop)
   function initMewniCreatures() {
     const puppyBtn = $('#laserPuppy');
-    if (!puppyBtn) return;
+    if (puppyBtn) {
+      let laserTimer = null;
 
-    let laserTimer = null;
-    let sfxCtx = null;
+      function playLaserSfx() {
+        const ctx = getSharedAudioContext();
+        if (!ctx) return;
 
-    function playLaserSfx() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
 
-      try {
-        if (!sfxCtx) {
-          sfxCtx = new AudioCtx();
-        }
-        if (sfxCtx.state === 'suspended') {
-          sfxCtx.resume();
-        }
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1250, now);
+          osc.frequency.exponentialRampToValueAtTime(260, now + 0.16);
 
-        const now = sfxCtx.currentTime;
-        const osc = sfxCtx.createOscillator();
-        const gain = sfxCtx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.075, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
 
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1250, now);
-        osc.frequency.exponentialRampToValueAtTime(260, now + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
 
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.075, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
-
-        osc.connect(gain);
-        gain.connect(sfxCtx.destination);
-
-        osc.start(now);
-        osc.stop(now + 0.18);
-      } catch (_) {
-        // Ignore if browser blocks audio before interaction
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } catch (_) {}
       }
-    }
 
-    function firePuppyLasers(e) {
-      if (e) e.stopPropagation();
-      if (document.body.dataset.persona !== 'alt') return;
+      puppyBtn.addEventListener('click', (e) => {
+        if (e) e.stopPropagation();
+        if (document.body.dataset.persona !== 'alt') return;
 
-      puppyBtn.classList.remove('is-firing');
-      void puppyBtn.offsetWidth;
-      puppyBtn.classList.add('is-firing');
-
-      playLaserSfx();
-
-      clearTimeout(laserTimer);
-      laserTimer = setTimeout(() => {
         puppyBtn.classList.remove('is-firing');
-      }, 450);
+        void puppyBtn.offsetWidth;
+        puppyBtn.classList.add('is-firing');
+
+        playLaserSfx();
+
+        clearTimeout(laserTimer);
+        laserTimer = setTimeout(() => {
+          puppyBtn.classList.remove('is-firing');
+        }, 450);
+      });
     }
 
-    puppyBtn.addEventListener('click', firePuppyLasers);
-  
-  // Interactive Drag & Drop for Outer Frame Decorations (Excludes Laser Puppy)
     const decorLayer = $('.mewni-creatures-layer');
     if (!decorLayer) return;
 
@@ -1006,6 +1018,8 @@
     ornaments.forEach((el) => {
       let curX = 0;
       let curY = 0;
+      let nextX = 0;
+      let nextY = 0;
       let startX = 0;
       let startY = 0;
       let originLeft = 0;
@@ -1023,7 +1037,6 @@
         activePointerId = e.pointerId;
         el.setPointerCapture(e.pointerId);
 
-        // Elevate entire decoration layer above Bento Grid and keep it there permanently
         decorLayer.classList.add('is-elevated');
         el.style.zIndex = String(++topZ);
         el.classList.add('is-dragging');
@@ -1052,8 +1065,8 @@
         const minY = -originTop;
         const maxY = Math.max(minY, window.innerHeight - itemH - originTop);
 
-        const nextX = Math.min(maxX, Math.max(minX, curX + dx));
-        const nextY = Math.min(maxY, Math.max(minY, curY + dy));
+        nextX = Math.min(maxX, Math.max(minX, curX + dx));
+        nextY = Math.min(maxY, Math.max(minY, curY + dy));
 
         el.style.translate = `${nextX}px ${nextY}px`;
       });
@@ -1062,9 +1075,8 @@
         if (activePointerId !== e.pointerId) return;
         activePointerId = null;
 
-        const parsed = (el.style.translate || '0px 0px').split(' ');
-        curX = parseFloat(parsed[0]) || 0;
-        curY = parseFloat(parsed[1]) || 0;
+        curX = nextX;
+        curY = nextY;
 
         el.classList.remove('is-dragging');
         if (el.hasPointerCapture(e.pointerId)) {
@@ -1079,37 +1091,25 @@
       el.addEventListener('pointerup', endDrag);
       el.addEventListener('pointercancel', endDrag);
     });
-  
-  
   }
 
-  // 10. Bento Cards Magic Book Ornaments & Interactive Details (Module 3.5 - Part 2)
+  // 10. Bento Cards Magic Book Ornaments (Module 3.5 - Clean Version)
   function initBentoMewniDecor() {
     const cards = Array.from(document.querySelectorAll('.bento-grid > .bento-card'));
     if (!cards.length) return;
 
     const suitWatermarks = [
-      // 1. Identity: Heart
       '<svg viewBox="0 0 32 32"><path d="M16 28 C16 28 3 19 3 10.5 C3 6.5 6.2 4 10 4 C12.8 4 15 5.6 16 7.8 C17 5.6 19.2 4 22 4 C25.8 4 29 6.5 29 10.5 C29 19 16 28 16 28 Z" fill="#ff5ca8"/></svg>',
-      // 2. Arsenal: Wand Star
       '<svg viewBox="0 0 32 32"><polygon points="16,2 20,11 30,12 22.5,19 24.5,29 16,24 7.5,29 9.5,19 2,12 12,11" fill="#f4a261"/></svg>',
-      // 3. Contact: Winged Envelope Heart
       '<svg viewBox="0 0 32 32"><path d="M16 26 C16 26 5 18 5 11 C5 7.5 7.8 5 11 5 C13.2 5 15.1 6.3 16 8.2 C16.9 6.3 18.8 5 21 5 C24.2 5 27 7.5 27 11 C27 18 16 26 16 26 Z" fill="#4ea8de"/></svg>',
-      // 4. Interests: Crescent Moon
       '<svg viewBox="0 0 32 32"><path d="M21 4 A12 12 0 1 0 28 22 A9.5 9.5 0 1 1 21 4 Z" fill="#9d4edd"/></svg>',
-      // 5. Competitive: Spade
       '<svg viewBox="0 0 32 32"><path d="M16 3 C16 3 4 14 4 20.5 C4 24 6.8 26.5 10.2 26.5 C12.5 26.5 14.3 25.2 15 23.5 L13.5 29 L18.5 29 L17 23.5 C17.7 25.2 19.5 26.5 21.8 26.5 C25.2 26.5 28 24 28 20.5 C28 14 16 3 16 3 Z" fill="#7b2cbf"/></svg>',
-      // 6. Slot 06: Diamond
       '<svg viewBox="0 0 32 32"><polygon points="16,2 28,16 16,30 4,16" fill="#ff758f"/></svg>',
-      // 7. Aimhub: Four-Point Sparkle
       '<svg viewBox="0 0 32 32"><path d="M16 1 Q19 13 31 16 Q19 19 16 31 Q13 19 1 16 Q13 13 16 1 Z" fill="#0096c7"/></svg>',
-      // 8. My Secret: Club
       '<svg viewBox="0 0 32 32"><path d="M16 4 C12.5 4 10 6.5 10 9.8 C10 11.4 10.7 12.8 11.8 13.8 C8.8 13.5 6 15.8 6 19 C6 22.2 8.6 24.6 11.8 24.6 C13.4 24.6 14.7 23.9 15.3 22.9 L14 29 L18 29 L16.7 22.9 C17.3 23.9 18.6 24.6 20.2 24.6 C23.4 24.6 26 22.2 26 19 C26 15.8 23.2 13.5 20.2 13.8 C21.3 12.8 22 11.4 22 9.8 C22 6.5 19.5 4 16 4 Z" fill="#d63384"/></svg>',
-      // 9. Audio Deck: Musical Star
       '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff5ca8" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="#ff5ca8"/></svg>'
     ];
 
-    // 1. Inject Inner Magic Book Frame, Holo Sheen & Suit Watermark into every card
     cards.forEach((card, idx) => {
       const deco = document.createElement('div');
       deco.className = 'mewni-card-deco';
@@ -1122,7 +1122,6 @@
       card.prepend(deco);
     });
 
-    // 3. Card 6 (Slot 06): Add Handwritten Spell Progress Note
     if (cards[5]) {
       const note = document.createElement('div');
       note.className = 'mewni-spell-sticky';
@@ -1130,7 +1129,6 @@
       cards[5].appendChild(note);
     }
 
-    // 4. Card 8 (My Secret): Replace Default Lock with Magic Book Crystal Eye Lock
     if (cards[7]) {
       const firstSvg = cards[7].querySelector('svg');
       if (firstSvg) {
@@ -1151,7 +1149,6 @@
       }
     }
 
-    // 5. Card 9 (Audio Deck): Spinning Vinyl + Royal Wand Tonearm Sync
     if (cards[8]) {
       const deckCard = cards[8];
       const coverImg = deckCard.querySelector('img');
@@ -1185,12 +1182,12 @@
       }
     }
   }
+
   // 11. Royal Magic Wand Cursor, Canvas Stardust & Spell Charge FX (Module 4)
   function initMewniWandFX() {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const hasFinePointer = window.matchMedia('(hover: hover)').matches;
 
-    // 1. Hardware-Accelerated Overlay Canvas
     const canvas = document.createElement('canvas');
     canvas.className = 'mewni-fx-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -1215,27 +1212,21 @@
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas, { passive: true });
 
-    // 2. Sculpted Royal Magic Wand Cursor (Star Butterfly S1 Design)
     const wandCursor = document.createElement('div');
     wandCursor.className = 'mewni-wand-cursor';
     wandCursor.setAttribute('aria-hidden', 'true');
     wandCursor.innerHTML = `
       <div class="mewni-wand-inner" id="mewniWandInner">
         <svg viewBox="0 0 56 56" width="52" height="52" overflow="visible">
-          <!-- Vòng định vị xoay -->
           <g class="mewni-wand-halo">
             <circle cx="16" cy="16" r="12" fill="none" stroke="#ff5ca8" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.9" />
           </g>
-
-          <!-- 4 kim ngắm sắc hướng vào tâm (16,16) -->
           <g fill="#ffffff" stroke="#1e1b4b" stroke-width="1.2" stroke-linejoin="round">
             <polygon points="16,2 18,9.5 16,11.5 14,9.5" />
             <polygon points="16,30 18,22.5 16,20.5 14,22.5" />
             <polygon points="2,16 9.5,14 11.5,16 9.5,18" />
             <polygon points="30,16 22.5,14 20.5,16 22.5,18" />
           </g>
-
-          <!-- Điểm ruồi trung tâm -->
           <circle cx="16" cy="16" r="2.2" fill="#72efdd" stroke="#1e1b4b" stroke-width="1.1" />
         </svg>
       </div>
@@ -1243,9 +1234,8 @@
     document.body.appendChild(wandCursor);
     const wandInner = $('#mewniWandInner', wandCursor);
 
-    // 3. Particle Engine State
     const PALETTE = ['#ffd166', '#ff5ca8', '#72efdd', '#e0aaff', '#ffffff', '#ff85c0'];
-    const MAX_PARTICLES = 140;
+    const MAX_PARTICLES = 110;
     const particles = [];
 
     let rafId = null;
@@ -1268,7 +1258,7 @@
     }
 
     function spawnStardust(x, y, speedFactor = 1) {
-      if (prefersReducedMotion) return;
+      if (prefersReducedMotion || document.hidden) return;
       const types = ['star', 'dot', 'heart'];
       const type = types[Math.floor(Math.random() * types.length)];
       const angle = Math.random() * Math.PI * 2;
@@ -1279,7 +1269,7 @@
         x: x + (Math.random() * 6 - 3),
         y: y + (Math.random() * 6 - 3),
         vx: Math.cos(angle) * spd,
-        vy: Math.sin(angle) * spd + 0.35, // Gentle downward drift
+        vy: Math.sin(angle) * spd + 0.35,
         gravity: 0.015,
         drag: 0.96,
         size: type === 'dot' ? 2.4 + Math.random() * 2 : 4.5 + Math.random() * 3.5,
@@ -1287,14 +1277,13 @@
         vRot: (Math.random() - 0.5) * 0.08,
         color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
         life: 0,
-        maxLife: 26 + Math.floor(Math.random() * 18)
+        maxLife: 24 + Math.floor(Math.random() * 16)
       });
     }
 
     function spawnBurst(x, y, isSuper = false) {
-      if (document.body.dataset.persona !== 'alt') return;
+      if (document.body.dataset.persona !== 'alt' || document.hidden) return;
 
-      // Expanding Shockwave Ring(s)
       pushParticle({
         type: 'ring',
         x,
@@ -1303,7 +1292,7 @@
         maxRadius: isSuper ? 86 : 46,
         color: '#ff758f',
         life: 0,
-        maxLife: isSuper ? 34 : 24
+        maxLife: isSuper ? 32 : 22
       });
 
       if (isSuper) {
@@ -1315,13 +1304,13 @@
           maxRadius: 62,
           color: '#72efdd',
           life: 0,
-          maxLife: 30
+          maxLife: 28
         });
       }
 
       if (prefersReducedMotion) return;
 
-      const count = isSuper ? 22 : 10;
+      const count = isSuper ? 20 : 9;
       for (let i = 0; i < count; i++) {
         const baseAngle = (Math.PI * 2 * i) / count;
         const angle = baseAngle + (Math.random() * 0.28 - 0.14);
@@ -1343,13 +1332,13 @@
           vRot: (Math.random() - 0.5) * 0.14,
           color: PALETTE[i % PALETTE.length],
           life: 0,
-          maxLife: (isSuper ? 42 : 30) + Math.floor(Math.random() * 14)
+          maxLife: (isSuper ? 40 : 28) + Math.floor(Math.random() * 12)
         });
       }
     }
 
     function spawnChargeConverge(x, y) {
-      if (prefersReducedMotion) return;
+      if (prefersReducedMotion || document.hidden) return;
       const angle = Math.random() * Math.PI * 2;
       const dist = 34 + Math.random() * 18;
       const sx = x + Math.cos(angle) * dist;
@@ -1372,7 +1361,6 @@
       });
     }
 
-    // 4. Canvas Shape Renderers
     function drawSparkleStar(x, y, r, rot, color, alpha) {
       ctx.save();
       ctx.translate(x, y);
@@ -1390,7 +1378,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Bright white core glint
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
@@ -1416,14 +1403,13 @@
     }
 
     function tick(now) {
-      if (document.body.dataset.persona !== 'alt') {
+      if (document.body.dataset.persona !== 'alt' || document.hidden) {
         particles.length = 0;
         ctx.clearRect(0, 0, viewW, viewH);
         rafId = null;
         return;
       }
 
-      // Smooth velocity tilt for wand cursor
       if (hasFinePointer && wandInner) {
         tiltAngle += (targetTilt - tiltAngle) * 0.22;
         targetTilt *= 0.85;
@@ -1431,7 +1417,6 @@
         wandInner.style.transform = `rotate(${tiltAngle.toFixed(2)}deg)`;
       }
 
-      // Charge state feedback while holding pointer down
       if (isCharging) {
         const heldMs = now - chargeStart;
         if (heldMs > 160 && hasFinePointer) {
@@ -1494,7 +1479,6 @@
         }
       }
 
-      // Stop animation loop completely when idle (0% idle CPU/GPU)
       if (particles.length > 0 || isCharging || Math.abs(tiltAngle) > 0.08) {
         rafId = requestAnimationFrame(tick);
       } else {
@@ -1503,12 +1487,11 @@
     }
 
     function ensureLoop() {
-      if (!rafId && document.body.dataset.persona === 'alt') {
+      if (!rafId && document.body.dataset.persona === 'alt' && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
     }
 
-    // 5. Pointer Events (Interpolated 200Hz Trail + Charge Release)
     if (hasFinePointer) {
       window.addEventListener(
         'pointermove',
@@ -1536,10 +1519,9 @@
           const interactive = e.target.closest('button, a, input, [role="button"], .mewni-creatures-layer > *');
           wandCursor.classList.toggle('is-hovering', Boolean(interactive));
 
-          // Interpolate trail particles along path so fast mouse flicks leave a smooth ribbon
           const dist = Math.hypot(nx - prevTrailX, ny - prevTrailY);
-          if (dist >= 14) {
-            const steps = Math.min(4, Math.floor(dist / 14));
+          if (dist >= 16) {
+            const steps = Math.min(3, Math.floor(dist / 16));
             for (let s = 1; s <= steps; s++) {
               const ratio = s / steps;
               const ix = prevTrailX + (nx - prevTrailX) * ratio;
@@ -1598,7 +1580,6 @@
     window.addEventListener('pointerup', releaseCast, { passive: true });
     window.addEventListener('pointercancel', releaseCast, { passive: true });
 
-    // Clean up immediately when switching back to primary persona
     const personaObserver = new MutationObserver(() => {
       if (document.body.dataset.persona !== 'alt') {
         isCharging = false;
@@ -1609,47 +1590,13 @@
     });
     personaObserver.observe(document.body, { attributes: true, attributeFilter: ['data-persona'] });
   }
-  
-  
-  
 
-
-  // Boot Sequence
-  document.addEventListener('DOMContentLoaded', () => {
-    initSpotlight();
-    initPersonaSwitcher();
-    initClocks();
-    initModals();
-    initCopyEmail();
-    initVinylPlayer();
-    initAimTrainer();
-    initMewniCreatures();
-    initBentoMewniDecor();
-    initMewniWandFX();
-    initDipDownAndSynthFX();
-  
-/* ========================================================================
-     Module 5: 0 KB Web Audio Synth & "Dip Down" Avatar Hold (1.5s -> 3s FX)
-     ======================================================================== */
+  // 12. 0 KB Web Audio Synth & "Dip Down" Avatar Hold (Module 5)
   function initDipDownAndSynthFX() {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    let sfxCtx = null;
     let chargeNodes = null;
 
-    function getSfxContext() {
-      if (!AudioCtx) return null;
-      if (!sfxCtx) {
-        sfxCtx = new AudioCtx();
-      }
-      if (sfxCtx.state === 'suspended') {
-        sfxCtx.resume().catch(() => {});
-      }
-      return sfxCtx;
-    }
-
-    // 1. Tiếng click cơ học gọn khi chuyển về ak4sh1a (main)
     function playMainClick() {
-      const ctx = getSfxContext();
+      const ctx = getSharedAudioContext();
       if (!ctx) return;
 
       const now = ctx.currentTime;
@@ -1670,9 +1617,8 @@
       osc.stop(now + 0.05);
     }
 
-    // 2. Tiếng chuông lấp lánh (Arpeggio) khi sang acacya (alt) hoặc kích hoạt Dip Down
     function playMagicArpeggio(isDipDown = false) {
-      const ctx = getSfxContext();
+      const ctx = getSharedAudioContext();
       if (!ctx) return;
 
       const now = ctx.currentTime;
@@ -1716,9 +1662,8 @@
       });
     }
 
-    // Âm tụ năng lượng nhẹ trong 1.5s nhấn giữ avatar
     function startChargeTone() {
-      const ctx = getSfxContext();
+      const ctx = getSharedAudioContext();
       if (!ctx) return;
       stopChargeTone();
 
@@ -1741,9 +1686,9 @@
     }
 
     function stopChargeTone() {
-      if (!chargeNodes || !sfxCtx) return;
+      if (!chargeNodes || !sharedAudioCtx) return;
       try {
-        const now = sfxCtx.currentTime;
+        const now = sharedAudioCtx.currentTime;
         chargeNodes.gain.gain.cancelScheduledValues(now);
         chargeNodes.gain.gain.setValueAtTime(Math.max(chargeNodes.gain.gain.value, 0.0001), now);
         chargeNodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
@@ -1752,7 +1697,6 @@
       chargeNodes = null;
     }
 
-    // Bắt đúng thuộc tính data-persona của <body>
     let lastPersona = document.body.dataset.persona || 'main';
     const personaObserver = new MutationObserver(() => {
       const currentPersona = document.body.dataset.persona || 'main';
@@ -1772,7 +1716,6 @@
       attributeFilter: ['data-persona']
     });
 
-    // 3. Thiết lập chế độ "Dip Down" trên .avatar-frame
     const avatarFrame = document.querySelector('.avatar-frame');
     if (!avatarFrame) return;
 
@@ -1812,7 +1755,8 @@
       const spanX = Math.min(window.innerWidth - 16, rect.width + 48);
 
       const palette = ['#ffd447', '#ff5ca8', '#ffe680', '#ff85c0', '#ffffff'];
-      const starCount = 46;
+      const starCount = 40;
+      const frag = document.createDocumentFragment();
 
       for (let i = 0; i < starCount; i++) {
         const star = document.createElement('span');
@@ -1829,14 +1773,15 @@
         star.style.height = `${size}px`;
         star.style.left = `${left}px`;
         star.style.backgroundColor = color;
-        star.style.boxShadow = `0 0 10px ${color}`;
+        star.style.boxShadow = `0 0 8px ${color}`;
         star.style.setProperty('--star-delay', `${delay.toFixed(2)}s`);
         star.style.setProperty('--star-dur', `${duration.toFixed(2)}s`);
         star.style.setProperty('--star-drift', `${drift.toFixed(1)}px`);
 
-        layer.appendChild(star);
+        frag.appendChild(star);
       }
 
+      layer.appendChild(frag);
       document.body.appendChild(layer);
       starCleanupTimer = setTimeout(() => {
         layer.remove();
@@ -1913,6 +1858,20 @@
       if (document.body.dataset.persona === 'alt') e.preventDefault();
     });
   }
+ 
 
+  // Boot Sequence
+  document.addEventListener('DOMContentLoaded', () => {
+    initSpotlight();
+    initPersonaSwitcher();
+    initClocks();
+    initModals();
+    initCopyEmail();
+    initVinylPlayer();
+    initAimTrainer();
+    initMewniCreatures();
+    initBentoMewniDecor();
+    initMewniWandFX();
+    initDipDownAndSynthFX();
   });
 })();
