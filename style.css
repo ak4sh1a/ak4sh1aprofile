@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ak4sh1a // Dark Amethyst & Mewni Bento Grid Stylesheet (Refactored & Optimized)
+   ak4sh1a // Dark Amethyst & Mewni Bento Grid Stylesheet (Clean & Optimized)
    ========================================================================== */
 
 :root {
@@ -87,7 +87,6 @@ body.modal-open {
   background-size: 24px 24px;
 }
 
-/* Disabled full-screen dynamic radial repaint to keep 60+ FPS on software rendering */
 .cursor-spotlight {
   display: none;
 }
@@ -325,16 +324,19 @@ body.modal-open {
   width: 78px;
   height: 78px;
   border-radius: 20px;
-  overflow: hidden;
   flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
   background: var(--bg-surface-elevated);
   border: 1px solid var(--accent-border);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
 .avatar-frame img {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
   display: block;
   transition: transform 0.3s var(--spring-ease), opacity 0.22s ease;
@@ -344,6 +346,7 @@ body.modal-open {
   display: none;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
@@ -544,7 +547,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   6. Horizontal Music Player Bar (Card 9) — Centered, Wobble-Free Rotation
+   6. Horizontal Music Player Bar (Card 9) — Smooth, Wobble-Free Rotation
    ========================================================================== */
 
 .card-player {
@@ -581,13 +584,14 @@ body.modal-open {
   height: 62px;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
+  clip-path: circle(50%);
   background: radial-gradient(circle, #222 0%, #09090d 72%);
   border: 2px solid var(--accent-border);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
   overflow: hidden;
   transform-origin: center center;
-  isolation: isolate;
-  animation: vinylSpin 9s linear infinite;
+  backface-visibility: hidden;
+  animation: vinylSpinSmooth 18s linear infinite;
   animation-play-state: paused;
 }
 
@@ -597,11 +601,19 @@ body.modal-open {
   will-change: transform;
 }
 
-.mini-disc img {
+.mini-disc img,
+.vinyl-label img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+.mini-disc img {
   opacity: 0.92;
 }
 
@@ -1261,6 +1273,7 @@ body.modal-open {
   height: 168px;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
+  clip-path: circle(50%);
   background: radial-gradient(circle, #1e1e26 0%, #09090c 68%, #15151c 100%);
   border: 2px solid var(--accent-border);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
@@ -1269,8 +1282,8 @@ body.modal-open {
   justify-content: center;
   overflow: hidden;
   transform-origin: center center;
-  isolation: isolate;
-  animation: vinylSpin 11s linear infinite;
+  backface-visibility: hidden;
+  animation: vinylSpinSmooth 22s linear infinite;
   animation-play-state: paused;
 }
 
@@ -1296,13 +1309,6 @@ body.modal-open {
   border: 2px solid var(--accent);
 }
 
-.vinyl-label img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .vinyl-spindle {
   position: absolute;
   width: 14px;
@@ -1312,9 +1318,9 @@ body.modal-open {
   border: 2px solid var(--text-primary);
 }
 
-@keyframes vinylSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@keyframes vinylSpinSmooth {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to   { transform: translate3d(0, 0, 0) rotate(360deg); }
 }
 
 .deck-scrubber {
@@ -1472,7 +1478,7 @@ body.modal-open {
 
 @keyframes orbPop {
   from { transform: translate3d(-50%, -50%, 0) scale3d(0.35, 0.35, 1); }
-  to { transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1); }
+  to   { transform: translate3d(-50%, -50%, 0) scale3d(1, 1, 1); }
 }
 
 .aim-overlay {
@@ -1773,7 +1779,7 @@ body[data-sky="night"] .sky-night {
 
 @keyframes starTwinkle {
   0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
+  50%      { opacity: 1; }
 }
 
 .sky-star {
@@ -1814,13 +1820,13 @@ body.is-tab-hidden .sky-star {
 }
 
 @keyframes portalExpand {
-  0% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale3d(0.01, 0.01, 1); }
-  75% { opacity: 0.9; }
+  0%   { opacity: 1; transform: translate3d(-50%, -50%, 0) scale3d(0.01, 0.01, 1); }
+  75%  { opacity: 0.9; }
   100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale3d(1.25, 1.25, 1); }
 }
 
 @keyframes portalCollapse {
-  0% { opacity: 0.95; transform: translate3d(-50%, -50%, 0) scale3d(1.1, 1.1, 1); }
+  0%   { opacity: 0.95; transform: translate3d(-50%, -50%, 0) scale3d(1.1, 1.1, 1); }
   100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale3d(0.01, 0.01, 1); }
 }
 
@@ -2169,7 +2175,6 @@ body[data-persona="alt"] .laser-puppy-buddy {
   z-index: 15;
 }
 
-/* Zero idle SVG keyframe loops or drop-shadow filters -> 0% idle CPU & zero subpixel jitter */
 body[data-persona="alt"] .mewni-creatures-layer > * {
   pointer-events: auto;
   cursor: grab;
@@ -2301,16 +2306,16 @@ body[data-sky="night"] .mewni-mini-cloud {
   opacity: 0.88;
 }
 
-.mewni-float-star.fs-1 { top: max(20px, 3vh); left: 22%; }
-.mewni-float-star.fs-9 { top: max(18px, 2.8vh); right: 24%; }
-.mewni-float-star.fs-4 { bottom: max(18px, 2.6vh); left: 26%; }
+.mewni-float-star.fs-1  { top: max(20px, 3vh); left: 22%; }
+.mewni-float-star.fs-9  { top: max(18px, 2.8vh); right: 24%; }
+.mewni-float-star.fs-4  { bottom: max(18px, 2.6vh); left: 26%; }
 .mewni-float-star.fs-10 { bottom: max(18px, 2.6vh); right: 26%; }
-.mewni-float-star.fs-2 { top: 36%; left: 5.5%; }
-.mewni-float-star.fs-3 { top: 61%; left: 8.5%; }
-.mewni-float-star.fs-5 { top: 17%; right: 4.5%; }
-.mewni-float-star.fs-6 { top: 56%; right: 5.5%; }
-.mewni-float-star.fs-7 { top: 65%; right: 11.5%; }
-.mewni-float-star.fs-8 { top: 34%; right: calc(50% - 562px); }
+.mewni-float-star.fs-2  { top: 36%; left: 5.5%; }
+.mewni-float-star.fs-3  { top: 61%; left: 8.5%; }
+.mewni-float-star.fs-5  { top: 17%; right: 4.5%; }
+.mewni-float-star.fs-6  { top: 56%; right: 5.5%; }
+.mewni-float-star.fs-7  { top: 65%; right: 11.5%; }
+.mewni-float-star.fs-8  { top: 34%; right: calc(50% - 562px); }
 
 /* Laser Puppy Perched on Top-Right Edge of Bento Grid */
 .laser-puppy-buddy {
@@ -2361,8 +2366,8 @@ body[data-sky="night"] .mewni-mini-cloud {
 }
 
 @keyframes puppyRecoil {
-  0% { transform: translate3d(0, 0, 0); }
-  30% { transform: translate3d(3px, -2px, 0) rotate(3deg); }
+  0%   { transform: translate3d(0, 0, 0); }
+  30%  { transform: translate3d(3px, -2px, 0) rotate(3deg); }
   100% { transform: translate3d(0, 0, 0) rotate(0deg); }
 }
 
@@ -2398,7 +2403,7 @@ body[data-sky="night"] .mewni-mini-cloud {
 }
 
 /* ==========================================================================
-   16. Bento Magic Book Ornaments (Aligned Borders, Straight Chips, Clean Vinyl)
+   16. Bento Magic Book Ornaments
    ========================================================================== */
 
 .mewni-card-deco,
@@ -2505,13 +2510,11 @@ body[data-persona="alt"] .bento-card:hover .mewni-suit-watermark {
   transform: scale3d(1.08, 1.08, 1);
 }
 
-/* Straight, aligned hardware chips in Arsenal card (zero tilt or offset shadow) */
 body[data-persona="alt"] .card-arsenal .spec-chip {
   border: 1.5px solid rgba(255, 133, 192, 0.52);
   font-weight: 600;
 }
 
-/* Slot 06 Sticky Note */
 body[data-persona="alt"] .card-slot {
   border-style: solid;
   background: linear-gradient(155deg, rgba(255, 251, 230, 0.94), rgba(255, 240, 248, 0.92));
@@ -2534,7 +2537,6 @@ body[data-persona="alt"][data-sky="night"] .mewni-spell-sticky {
   color: #f4a2d8;
 }
 
-/* Card 8 Crystal Lock */
 .mewni-crystal-lock {
   align-items: center;
   justify-content: center;
@@ -2547,7 +2549,6 @@ body[data-persona="alt"] .card-secret.has-crystal-lock svg:first-of-type {
   display: none;
 }
 
-/* Card 9 Tonearm (Only .mini-disc rotates; never double-rotate inner img) */
 .mewni-wand-tonearm {
   position: absolute;
   top: -8px;
@@ -2588,239 +2589,319 @@ body[data-persona="alt"] .mewni-fx-canvas {
 }
 
 /* ==========================================================================
-   18. "Dip Down" Golden-Pink Aura, Avatar Hearts & Star Rain
+   DIP DOWN — BUTTERFLY FORM OVERDRIVE (Single Sweep & Zero Card Reload)
    ========================================================================== */
 
-body[data-persona="alt"] .avatar-frame {
+/* Khóa chết animation gốc của .bento-card sau khi load xong trang (1.2s),
+   đồng thời đè luôn mọi rule body.is-dipping-down .bento-card cũ còn sót phía trên */
+body.is-loaded .bento-card,
+body.is-dipping-down .bento-card {
+  animation: none !important;
+}
+
+.bento-card {
   position: relative;
-  overflow: visible;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  touch-action: manipulation;
-  transition: transform 0.3s var(--spring-ease), box-shadow 0.3s ease;
 }
 
-body[data-persona="alt"] .avatar-frame img {
-  border-radius: inherit;
-}
-
-.dipdown-hearts {
+/* Lớp phủ hiệu ứng riêng bên trong từng thẻ Bento */
+.dd-card-fx {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 212, 71, 0.85);
+  box-shadow:
+    inset 0 0 22px rgba(255, 92, 168, 0.42),
+    inset 0 0 42px rgba(255, 212, 71, 0.25);
+}
+
+/* Luồng ánh sáng lăng kính quét chéo qua từng thẻ (chỉ chạy đúng 1 lần) */
+.dd-card-fx::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.58) 46%,
+    rgba(255, 212, 71, 0.68) 50%,
+    rgba(255, 92, 168, 0.58) 54%,
+    transparent 68%
+  );
+  transform: translate3d(-120%, 0, 0);
+}
+
+body.is-dipping-down .dd-card-fx {
+  animation: ddCardAura 5.2s cubic-bezier(0.22, 1, 0.36, 1) var(--dd-delay, 0ms) 1 forwards;
+}
+
+body.is-dipping-down .dd-card-fx::before {
+  animation: ddPrismSweep 1.25s cubic-bezier(0.16, 1, 0.3, 1) var(--dd-delay, 0ms) 1 forwards;
+}
+
+/* Giai đoạn gồng năng lượng trên Avatar */
+.avatar-frame {
+  position: relative;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.avatar-frame.is-charging {
+  transform: scale(1.07);
+  box-shadow:
+    0 0 0 3px rgba(255, 92, 168, 0.9),
+    0 0 28px rgba(255, 92, 168, 0.85),
+    0 0 56px rgba(255, 212, 71, 0.75);
+  animation: ddAvatarTremor 0.11s infinite alternate;
+}
+
+/* Dấu trái tim phát sáng trên má khi hóa Butterfly Form */
+.dd-cheek-marks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26% 14% 0;
   pointer-events: none;
   z-index: 6;
   opacity: 0;
-  transition: opacity 0.28s ease;
+  transform: scale(0.6);
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-body[data-persona="alt"] .dipdown-hearts {
-  opacity: 0.88;
+.dd-cheek-marks span {
+  font-size: 13px;
+  line-height: 1;
+  color: #ff4d9e;
+  text-shadow:
+    0 0 6px #ffffff,
+    0 0 12px #ff5ca8,
+    0 0 20px #ffd166;
 }
 
-.dipdown-heart {
+.avatar-frame.is-charging .dd-cheek-marks,
+body.is-dipping-down .dd-cheek-marks {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+body.is-dipping-down .avatar-frame {
+  transform: scale(1.09);
+  box-shadow:
+    0 0 0 3px #ffd166,
+    0 0 26px #ff5ca8,
+    0 0 58px rgba(255, 212, 71, 0.95),
+    0 0 90px rgba(114, 239, 221, 0.65);
+}
+
+/* Vòng tròn ma thuật Mewni xoay quanh Avatar */
+.dd-magic-circle {
+  position: fixed;
+  width: 240px;
+  height: 240px;
+  margin-left: -120px;
+  margin-top: -120px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 45;
+  opacity: 0;
+  transform: scale(0.35) rotate(0deg);
+  background:
+    radial-gradient(circle, rgba(255, 230, 128, 0.38) 0%, rgba(255, 92, 168, 0.16) 48%, transparent 70%);
+  border: 2px dashed rgba(255, 212, 71, 0.9);
+  box-shadow:
+    0 0 32px rgba(255, 92, 168, 0.65),
+    inset 0 0 28px rgba(255, 212, 71, 0.6);
+}
+
+.dd-magic-circle::before,
+.dd-magic-circle::after {
+  content: '';
   position: absolute;
-  bottom: 2px;
-  width: 16px;
-  height: 16px;
-  color: #ff5ca8;
-  transition: transform 0.3s var(--spring-ease), color 0.28s ease;
+  inset: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 92, 168, 0.85);
 }
 
-.dipdown-heart.is-left {
-  left: -4px;
-  transform: rotate(-18deg) scale(0.95);
+.dd-magic-circle::after {
+  inset: 34px;
+  border-style: dotted;
+  border-color: #72efdd;
 }
 
-.dipdown-heart.is-right {
-  right: -4px;
-  transform: rotate(18deg) scale(0.95);
+.dd-magic-circle.is-active {
+  animation: ddMagicCircleSpin 5.2s cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
 }
 
-body[data-persona="alt"] .avatar-frame.is-charging {
-  transform: scale3d(1.04, 1.04, 1);
+/* Sóng xung kích kép bung toàn màn hình */
+.dd-shockwave,
+.dd-shockwave-secondary {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  margin-top: -20px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 46;
+  opacity: 0;
+}
+
+.dd-shockwave {
+  border: 4px solid #ffd166;
   box-shadow:
-    0 0 0 3px rgba(255, 212, 71, 0.75),
-    0 0 20px rgba(255, 92, 168, 0.55);
+    0 0 36px #ff5ca8,
+    inset 0 0 28px #ffd166;
 }
 
-body[data-persona="alt"] .avatar-frame.is-charging .dipdown-hearts {
-  opacity: 1;
+.dd-shockwave-secondary {
+  border: 3px solid #72efdd;
+  box-shadow: 0 0 30px rgba(114, 239, 221, 0.9);
 }
 
-body[data-persona="alt"] .avatar-frame.is-charging .dipdown-heart.is-left {
-  color: #ffd447;
-  transform: rotate(-18deg) scale(1.22);
+.dd-shockwave.is-active {
+  animation: ddShockwaveBlast 1.15s cubic-bezier(0.12, 0.85, 0.25, 1) 1 forwards;
 }
 
-body[data-persona="alt"] .avatar-frame.is-charging .dipdown-heart.is-right {
-  color: #ffd447;
-  transform: rotate(18deg) scale(1.22);
+.dd-shockwave-secondary.is-active {
+  animation: ddShockwaveBlast 1.35s cubic-bezier(0.12, 0.85, 0.25, 1) 0.12s 1 forwards;
 }
 
-body[data-persona="alt"].is-dipping-down .avatar-frame {
-  animation: dipdownAvatarPulse 0.75s ease-in-out infinite alternate;
-  box-shadow:
-    0 0 0 3px #ffd447,
-    0 0 24px 6px rgba(255, 212, 71, 0.78),
-    0 0 42px 10px rgba(255, 92, 168, 0.62);
-}
-
-body[data-persona="alt"].is-dipping-down .dipdown-hearts {
-  opacity: 1;
-}
-
-body[data-persona="alt"].is-dipping-down .dipdown-heart {
-  color: #ffd447;
-}
-
-body[data-persona="alt"].is-dipping-down .dipdown-heart.is-left {
-  animation: dipdownHeartLeft 0.55s ease-in-out infinite alternate;
-}
-
-body[data-persona="alt"].is-dipping-down .dipdown-heart.is-right {
-  animation: dipdownHeartRight 0.55s ease-in-out infinite alternate;
-}
-
-body[data-persona="alt"].is-dipping-down .bento-card {
-  animation:
-    cardRiseIn 0.45s var(--spring-ease) backwards,
-    dipdownCardAura 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(1) { animation-delay: 0.02s, 0s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(2) { animation-delay: 0.05s, 0.06s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(3) { animation-delay: 0.08s, 0.12s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(4) { animation-delay: 0.11s, 0.18s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(5) { animation-delay: 0.14s, 0.24s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(6) { animation-delay: 0.17s, 0.30s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(7) { animation-delay: 0.20s, 0.36s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(8) { animation-delay: 0.23s, 0.42s; }
-body[data-persona="alt"].is-dipping-down .bento-card:nth-child(9) { animation-delay: 0.26s, 0.48s; }
-
-@keyframes dipdownAvatarPulse {
-  from { transform: scale3d(1.03, 1.03, 1); }
-  to { transform: scale3d(1.07, 1.07, 1); }
-}
-
-@keyframes dipdownHeartLeft {
-  from { transform: rotate(-22deg) scale(1.28); }
-  to { transform: rotate(-12deg) scale(1.48); }
-}
-
-@keyframes dipdownHeartRight {
-  from { transform: rotate(22deg) scale(1.28); }
-  to { transform: rotate(12deg) scale(1.48); }
-}
-
-@keyframes dipdownCardAura {
-  0% {
-    border-color: rgba(255, 92, 168, 0.35);
-    box-shadow: 0 0 0 rgba(255, 212, 71, 0);
-  }
-  16% {
-    border-color: #ffd447;
-    box-shadow:
-      inset 0 0 18px rgba(255, 212, 71, 0.35),
-      0 0 22px rgba(255, 212, 71, 0.55);
-  }
-  55% {
-    border-color: #ff7eb9;
-    box-shadow:
-      inset 0 0 12px rgba(255, 92, 168, 0.25),
-      0 0 16px rgba(255, 92, 168, 0.4);
-  }
-  100% {
-    border-color: rgba(255, 92, 168, 0.35);
-    box-shadow: 0 0 0 rgba(255, 212, 71, 0);
-  }
-}
-
-.dipdown-star-layer {
+/* Hào quang toàn màn hình */
+.dd-aurora-flash {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 9998;
-  overflow: hidden;
-}
-
-.dipdown-star {
-  position: absolute;
-  top: -24px;
-  clip-path: polygon(
-    50% 0%, 62% 38%, 100% 50%, 62% 62%,
-    50% 100%, 38% 62%, 0% 50%, 38% 38%
-  );
+  z-index: 44;
   opacity: 0;
-  animation: dipdownStarFall var(--star-dur, 2.2s) cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--star-delay, 0s) forwards;
+  background:
+    radial-gradient(circle at var(--dd-origin-x, 50%) var(--dd-origin-y, 30%), rgba(255, 248, 214, 0.72) 0%, rgba(255, 92, 168, 0.28) 38%, rgba(157, 78, 221, 0.16) 72%, transparent 100%);
+  box-shadow:
+    inset 0 0 75px rgba(255, 212, 71, 0.55),
+    inset 0 0 140px rgba(255, 92, 168, 0.38);
 }
 
-@keyframes dipdownStarFall {
+.dd-aurora-flash.is-active {
+  animation: ddAuroraPulse 5.2s ease-out 1 forwards;
+}
+
+/* Keyframes */
+@keyframes ddAvatarTremor {
+  0% { transform: scale(1.06) translate3d(-1px, 0.5px, 0); }
+  100% { transform: scale(1.08) translate3d(1px, -0.5px, 0); }
+}
+
+@keyframes ddShockwaveBlast {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.4);
-  }
-  15% {
     opacity: 1;
-    transform: translate3d(calc(var(--star-drift, 16px) * 0.25), 14vh, 0) rotate(70deg) scale(1.05);
+    transform: scale(0.4);
   }
-  80% {
-    opacity: 0.95;
+  70% {
+    opacity: 0.75;
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--star-drift, 16px), 88vh, 0) rotate(260deg) scale(0.5);
+    transform: scale(58);
   }
 }
 
+@keyframes ddMagicCircleSpin {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(0deg);
+  }
+  10% {
+    opacity: 0.95;
+    transform: scale(1.08) rotate(45deg);
+  }
+  82% {
+    opacity: 0.85;
+    transform: scale(1) rotate(310deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25) rotate(360deg);
+  }
+}
+
+@keyframes ddAuroraPulse {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.68;
+  }
+  78% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ddCardAura {
+  0% {
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 rgba(255, 92, 168, 0),
+      0 0 0 rgba(255, 212, 71, 0);
+  }
+  10% {
+    opacity: 1;
+    box-shadow:
+      inset 0 0 32px rgba(255, 212, 71, 0.65),
+      inset 0 0 18px rgba(255, 92, 168, 0.6),
+      0 0 28px rgba(255, 212, 71, 0.55);
+  }
+  75% {
+    opacity: 0.82;
+    box-shadow:
+      inset 0 0 20px rgba(255, 92, 168, 0.35),
+      0 0 16px rgba(255, 212, 71, 0.3);
+  }
+  95%,
+  100% {
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 rgba(255, 92, 168, 0),
+      0 0 0 rgba(255, 212, 71, 0);
+  }
+}
+
+@keyframes ddPrismSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-shockwave,
+  .dd-shockwave-secondary,
+  .dd-magic-circle,
+  .dd-card-fx::before {
+    display: none !important;
+  }
+}
 
 /* ==========================================================================
-   19. Smooth Anti-Jitter Vinyl Rotation & Anti-Drag Fix
+   19. Reduced Motion Accessibility
    ========================================================================== */
-
-@keyframes vinylSpinSmooth {
-  from {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  to {
-    transform: translate3d(0, 0, 0) rotate(360deg);
-  }
-}
-
-.mini-disc {
-  animation: vinylSpinSmooth 18s linear infinite !important;
-  animation-play-state: paused !important;
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-mask-image: -webkit-radial-gradient(white, black);
-}
-
-.vinyl-disc {
-  animation: vinylSpinSmooth 22s linear infinite !important;
-  animation-play-state: paused !important;
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-mask-image: -webkit-radial-gradient(white, black);
-}
-
-.mini-disc.is-spinning,
-.vinyl-disc.is-spinning {
-  animation-play-state: running !important;
-}
-
-.mini-disc img,
-.vinyl-label img {
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-user-drag: none;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

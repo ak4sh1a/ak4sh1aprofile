@@ -1,4 +1,4 @@
-// ak4sh1a // Interactive Bento Engine (GPU-Accelerated & Touch-Optimized)
+// ak4sh1a // Interactive Bento Engine (GPU-Accelerated & Zero Card Reload)
 
 (() => {
   'use strict';
@@ -6,9 +6,10 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
 
-  // Shared Single Web Audio Context (Prevents multiple-context stutter/limits)
+  // Shared Single Web Audio Context
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let sharedAudioCtx = null;
+  let sharedSfxBus = null;
 
   function getSharedAudioContext() {
     if (!AudioCtx) return null;
@@ -21,7 +22,31 @@
     return sharedAudioCtx;
   }
 
-  // Pause background loops when tab is hidden
+  function getSharedSfxBus(ctx) {
+    if (!ctx) return null;
+    if (!sharedSfxBus) {
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+      compressor.knee.setValueAtTime(18, ctx.currentTime);
+      compressor.ratio.setValueAtTime(6, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+      compressor.release.setValueAtTime(0.12, ctx.currentTime);
+
+      const masterGain = ctx.createGain();
+      const isMuted = localStorage.getItem('ak4sh1a_sfx_muted') === 'true';
+      masterGain.gain.setValueAtTime(isMuted ? 0 : 0.85, ctx.currentTime);
+
+      compressor.connect(masterGain);
+      masterGain.connect(ctx.destination);
+      sharedSfxBus = { compressor, masterGain };
+    }
+    return sharedSfxBus;
+  }
+
+  if (AudioCtx) {
+    getSharedAudioContext();
+  }
+
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('is-tab-hidden', document.hidden);
   });
@@ -40,7 +65,7 @@
     }, 2400);
   }
 
-  // 2. GPU Cursor Spotlight & Cached Card Radial Glow (Desktop Pointer Only)
+  // 2. Cached Card Radial Glow (Desktop Pointer Only, Main Persona Only)
   function initSpotlight() {
     if (!window.matchMedia('(hover: hover)').matches) return;
 
@@ -143,7 +168,6 @@
     document.body.dataset.persona = 'main';
     scrambleText(titleEl, titleEl.dataset.text || 'ak4sh1a');
 
-    // Preload active Mewni sky image when browser is idle so first portal open never hitches
     setTimeout(() => {
       const sky = document.body.dataset.sky || 'day';
       const img = new Image();
@@ -376,7 +400,6 @@
       }
     });
 
-    // Touch Swipe-to-Dismiss
     let startY = 0;
     let currentY = 0;
     let startTime = 0;
@@ -457,7 +480,7 @@
     sheet.addEventListener('touchcancel', endDrag, { passive: true });
   }
 
-  // 6. Copy Gmail Action (Bot-Safe Reconstruction)
+  // 6. Copy Gmail Action
   function initCopyEmail() {
     const copyButtons = $$('[data-copy-email]');
 
@@ -484,7 +507,7 @@
     });
   }
 
-  // 7. Single-Track-Per-Persona Vinyl Player & Short Circular Spectrum
+  // 7. Single-Track-Per-Persona Vinyl Player & On-Demand Circular Spectrum
   function initVinylPlayer() {
     const audio = $('#bgAudioPlayer');
     if (!audio) return;
@@ -510,6 +533,7 @@
     const barVolumeSlider = $('#barVolumeSlider');
     const miniDisc = $('#miniDisc');
     const miniDiscArt = $('#miniDiscArt');
+    const playerCard = $('.card-player');
 
     const modalTitle = $('#modalTrackTitle');
     const modalArtist = $('#modalTrackArtist');
@@ -524,6 +548,7 @@
     const deckLoopBtn = $('#deckLoopBtn');
     const deckVolumeSlider = $('#deckVolumeSlider');
     const playlistEl = $('#deckPlaylist');
+    const audioPanel = $('#panel-audio');
     const canvas = $('#spectrumCanvas');
     const ctx = canvas ? canvas.getContext('2d') : null;
 
@@ -564,6 +589,7 @@
       });
       if (miniDisc) miniDisc.classList.toggle('is-spinning', isPlaying);
       if (vinylDisc) vinylDisc.classList.toggle('is-spinning', isPlaying);
+      if (playerCard) playerCard.classList.toggle('is-vinyl-spinning', isPlaying);
     }
 
     function syncVolume(val) {
@@ -672,18 +698,28 @@
     }
 
     function spectrumLoop() {
-      if (audio.paused || document.hidden) {
+      const panelVisible = Boolean(audioPanel && audioPanel.classList.contains('is-active'));
+      if (audio.paused || document.hidden || !panelVisible) {
         rafId = null;
         if (audio.paused) drawSpectrumFrame(false);
         return;
       }
-      // Only draw spectrum when Audio modal is actually visible
-      const audioPanel = $('#panel-audio');
-      if (audioPanel && audioPanel.classList.contains('is-active')) {
-        drawSpectrumFrame(true);
-      }
+      drawSpectrumFrame(true);
       rafId = requestAnimationFrame(spectrumLoop);
     }
+
+    function startSpectrumIfVisible() {
+      if (!rafId && !audio.paused && !document.hidden && audioPanel && audioPanel.classList.contains('is-active')) {
+        rafId = requestAnimationFrame(spectrumLoop);
+      }
+    }
+
+    if (audioPanel) {
+      const panelObs = new MutationObserver(startSpectrumIfVisible);
+      panelObs.observe(audioPanel, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    document.addEventListener('visibilitychange', startSpectrumIfVisible);
 
     async function playAudio(gen = switchGen) {
       if (isPlayPending) return;
@@ -710,9 +746,7 @@
         }
 
         syncPlayState(true);
-        if (!rafId) {
-          rafId = requestAnimationFrame(spectrumLoop);
-        }
+        startSpectrumIfVisible();
       } catch (err) {
         isPlayPending = false;
         syncPlayState(false);
@@ -792,7 +826,7 @@
     selectPersonaTrack(0);
   }
 
-  // 8. Aim Trainer Mini (3-Target Gridshot with Zero-Delay Pointer Input)
+  // 8. Aim Trainer Mini (3-Target Gridshot)
   function initAimTrainer() {
     const arena = $('#aimArena');
     const overlay = $('#aimOverlay');
@@ -950,7 +984,7 @@
     });
   }
 
-  // 9. Mewni Creatures Interaction (Laser Puppy + Hardware-Accelerated Drag & Drop)
+  // 9. Mewni Creatures Interaction (Laser Puppy + Drag & Drop)
   function initMewniCreatures() {
     const puppyBtn = $('#laserPuppy');
     if (puppyBtn) {
@@ -1093,9 +1127,9 @@
     });
   }
 
-  // 10. Bento Cards Magic Book Ornaments (Module 3.5 - Clean Version)
+  // 10. Bento Cards Magic Book Ornaments
   function initBentoMewniDecor() {
-    const cards = Array.from(document.querySelectorAll('.bento-grid > .bento-card'));
+    const cards = $$('.bento-grid > .bento-card');
     if (!cards.length) return;
 
     const suitWatermarks = [
@@ -1116,7 +1150,6 @@
       deco.setAttribute('aria-hidden', 'true');
       deco.innerHTML = `
         <div class="mewni-inner-border"></div>
-        <div class="mewni-holo-sheen"></div>
         <div class="mewni-suit-watermark">${suitWatermarks[idx] || suitWatermarks[0]}</div>
       `;
       card.prepend(deco);
@@ -1150,8 +1183,7 @@
     }
 
     if (cards[8]) {
-      const deckCard = cards[8];
-      const coverWrap = deckCard.querySelector('.mini-disc-btn');
+      const coverWrap = cards[8].querySelector('.mini-disc-btn');
       if (coverWrap) {
         if (getComputedStyle(coverWrap).position === 'static') {
           coverWrap.style.position = 'relative';
@@ -1168,25 +1200,15 @@
         `;
         coverWrap.appendChild(wandArm);
       }
-
-      const audioEl = document.querySelector('audio');
-      if (audioEl) {
-        const syncVinyl = () => {
-          deckCard.classList.toggle('is-vinyl-spinning', !audioEl.paused);
-        };
-        audioEl.addEventListener('play', syncVinyl);
-        audioEl.addEventListener('pause', syncVinyl);
-        audioEl.addEventListener('ended', syncVinyl);
-        syncVinyl();
-      }
     }
   }
 
-  // 11. Royal Magic Wand Cursor, Canvas Stardust & Spell Charge FX (Module 4)
+  // 11. Canvas Stardust, Animated Mewni Butterflies & Spell Burst FX (Alt Persona Only)
   function initMewniWandFX() {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const hasFinePointer = window.matchMedia('(hover: hover)').matches;
+    if (prefersReducedMotion) return;
 
+    const hasFinePointer = window.matchMedia('(hover: hover)').matches;
     const canvas = document.createElement('canvas');
     canvas.className = 'mewni-fx-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -1211,30 +1233,8 @@
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas, { passive: true });
 
-    const wandCursor = document.createElement('div');
-    wandCursor.className = 'mewni-wand-cursor';
-    wandCursor.setAttribute('aria-hidden', 'true');
-    wandCursor.innerHTML = `
-      <div class="mewni-wand-inner" id="mewniWandInner">
-        <svg viewBox="0 0 56 56" width="52" height="52" overflow="visible">
-          <g class="mewni-wand-halo">
-            <circle cx="16" cy="16" r="12" fill="none" stroke="#ff5ca8" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.9" />
-          </g>
-          <g fill="#ffffff" stroke="#1e1b4b" stroke-width="1.2" stroke-linejoin="round">
-            <polygon points="16,2 18,9.5 16,11.5 14,9.5" />
-            <polygon points="16,30 18,22.5 16,20.5 14,22.5" />
-            <polygon points="2,16 9.5,14 11.5,16 9.5,18" />
-            <polygon points="30,16 22.5,14 20.5,16 22.5,18" />
-          </g>
-          <circle cx="16" cy="16" r="2.2" fill="#72efdd" stroke="#1e1b4b" stroke-width="1.1" />
-        </svg>
-      </div>
-    `;
-    document.body.appendChild(wandCursor);
-    const wandInner = $('#mewniWandInner', wandCursor);
-
     const PALETTE = ['#ffd166', '#ff5ca8', '#72efdd', '#e0aaff', '#ffffff', '#ff85c0'];
-    const MAX_PARTICLES = 110;
+    const MAX_PARTICLES = 135;
     const particles = [];
 
     let rafId = null;
@@ -1242,8 +1242,6 @@
     let mouseY = -100;
     let prevTrailX = -100;
     let prevTrailY = -100;
-    let tiltAngle = 0;
-    let targetTilt = 0;
     let isCharging = false;
     let chargeStart = 0;
     let lastChargeSpawn = 0;
@@ -1257,7 +1255,7 @@
     }
 
     function spawnStardust(x, y, speedFactor = 1) {
-      if (prefersReducedMotion || document.hidden) return;
+      if (document.hidden) return;
       const types = ['star', 'dot', 'heart'];
       const type = types[Math.floor(Math.random() * types.length)];
       const angle = Math.random() * Math.PI * 2;
@@ -1276,7 +1274,7 @@
         vRot: (Math.random() - 0.5) * 0.08,
         color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
         life: 0,
-        maxLife: 24 + Math.floor(Math.random() * 16)
+        maxLife: 24 + Math.floor(Math.random() * 14)
       });
     }
 
@@ -1288,10 +1286,10 @@
         x,
         y,
         radius: 6,
-        maxRadius: isSuper ? 86 : 46,
+        maxRadius: isSuper ? 115 : 44,
         color: '#ff758f',
         life: 0,
-        maxLife: isSuper ? 32 : 22
+        maxLife: isSuper ? 34 : 20
       });
 
       if (isSuper) {
@@ -1300,60 +1298,105 @@
           x,
           y,
           radius: 2,
-          maxRadius: 62,
+          maxRadius: 85,
           color: '#72efdd',
           life: 0,
-          maxLife: 28
+          maxLife: 30
         });
       }
 
-      if (prefersReducedMotion) return;
-
-      const count = isSuper ? 20 : 9;
+      const count = isSuper ? 32 : 8;
       for (let i = 0; i < count; i++) {
         const baseAngle = (Math.PI * 2 * i) / count;
         const angle = baseAngle + (Math.random() * 0.28 - 0.14);
-        const speed = isSuper
-          ? 2.4 + Math.random() * 3.8
-          : 1.6 + Math.random() * 2.4;
-        const type = i % 3 === 0 ? 'heart' : i % 2 === 0 ? 'star' : 'dot';
+        const speed = isSuper ? 2.6 + Math.random() * 4.8 : 1.6 + Math.random() * 2.2;
+        const type = isSuper
+          ? (i % 4 === 0 ? 'butterfly' : i % 3 === 0 ? 'heart' : i % 2 === 0 ? 'star' : 'dot')
+          : (i % 3 === 0 ? 'heart' : i % 2 === 0 ? 'star' : 'dot');
 
         pushParticle({
           type,
           x,
           y,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          gravity: 0.025,
-          drag: 0.94,
-          size: type === 'dot' ? 3 + Math.random() * 2.5 : (isSuper ? 6.5 : 5.2) + Math.random() * 3.5,
+          vy: Math.sin(angle) * speed - (type === 'butterfly' ? 0.8 : 0),
+          gravity: type === 'butterfly' ? -0.018 : 0.024,
+          drag: type === 'butterfly' ? 0.965 : 0.94,
+          size: type === 'butterfly' ? 8.5 + Math.random() * 4.5 : (type === 'dot' ? 3 + Math.random() * 2.5 : (isSuper ? 6.8 : 5) + Math.random() * 3.2),
           rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 0.14,
+          vRot: (Math.random() - 0.5) * 0.12,
+          flapPhase: Math.random() * Math.PI * 2,
+          flapSpeed: 0.28 + Math.random() * 0.14,
           color: PALETTE[i % PALETTE.length],
           life: 0,
-          maxLife: (isSuper ? 40 : 28) + Math.floor(Math.random() * 12)
+          maxLife: (type === 'butterfly' ? 75 : isSuper ? 44 : 26) + Math.floor(Math.random() * 14)
         });
       }
     }
 
+    window.__spawnDipDownStorm = (originX, originY) => {
+      spawnBurst(originX, originY, true);
+
+      const butterflyCount = 26;
+      for (let i = 0; i < butterflyCount; i++) {
+        const startX = viewW * (0.08 + Math.random() * 0.84);
+        const startY = viewH * (0.35 + Math.random() * 0.62);
+        pushParticle({
+          type: 'butterfly',
+          x: startX,
+          y: startY,
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: -(1.2 + Math.random() * 2.4),
+          gravity: -0.012,
+          drag: 0.985,
+          size: 8.5 + Math.random() * 5.5,
+          rot: (Math.random() - 0.5) * 0.6,
+          vRot: (Math.random() - 0.5) * 0.03,
+          flapPhase: Math.random() * Math.PI * 2,
+          flapSpeed: 0.26 + Math.random() * 0.15,
+          color: i % 2 === 0 ? '#ffd166' : '#ff5ca8',
+          life: 0,
+          maxLife: 88 + Math.floor(Math.random() * 35)
+        });
+      }
+
+      for (let i = 0; i < 36; i++) {
+        pushParticle({
+          type: i % 2 === 0 ? 'star' : 'heart',
+          x: viewW * (0.06 + Math.random() * 0.88),
+          y: -15 - Math.random() * 140,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 1.8 + Math.random() * 2.6,
+          gravity: 0.025,
+          drag: 0.99,
+          size: 5.5 + Math.random() * 4.5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.1,
+          color: PALETTE[i % PALETTE.length],
+          life: 0,
+          maxLife: 85 + Math.floor(Math.random() * 30)
+        });
+      }
+    };
+
     function spawnChargeConverge(x, y) {
-      if (prefersReducedMotion || document.hidden) return;
+      if (document.hidden) return;
       const angle = Math.random() * Math.PI * 2;
-      const dist = 34 + Math.random() * 18;
+      const dist = 46 + Math.random() * 28;
       const sx = x + Math.cos(angle) * dist;
       const sy = y + Math.sin(angle) * dist;
 
       pushParticle({
-        type: 'dot',
+        type: 'star',
         x: sx,
         y: sy,
-        vx: (x - sx) * 0.09,
-        vy: (y - sy) * 0.09,
+        vx: (x - sx) * 0.095,
+        vy: (y - sy) * 0.095,
         gravity: 0,
         drag: 0.98,
-        size: 2.8 + Math.random() * 2,
-        rot: 0,
-        vRot: 0,
+        size: 3.6 + Math.random() * 2.4,
+        rot: Math.random() * Math.PI * 2,
+        vRot: 0.12,
         color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
         life: 0,
         maxLife: 14
@@ -1401,6 +1444,36 @@
       ctx.restore();
     }
 
+    function drawButterfly(x, y, r, rot, flapPhase, color, alpha) {
+      const wingSpread = 0.28 + Math.abs(Math.cos(flapPhase)) * 0.72;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(wingSpread, 1);
+      ctx.globalAlpha = alpha;
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-r * 1.2, -r * 1.1, -r * 1.5, r * 0.2, 0, r * 0.25);
+      ctx.bezierCurveTo(-r * 1.1, r * 0.4, -r * 0.9, r * 1.25, 0, r * 0.75);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(r * 1.2, -r * 1.1, r * 1.5, r * 0.2, 0, r * 0.25);
+      ctx.bezierCurveTo(r * 1.1, r * 0.4, r * 0.9, r * 1.25, 0, r * 0.75);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.32, r * 0.12, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     function tick(now) {
       if (document.body.dataset.persona !== 'alt' || document.hidden) {
         particles.length = 0;
@@ -1409,22 +1482,9 @@
         return;
       }
 
-      if (hasFinePointer && wandInner) {
-        tiltAngle += (targetTilt - tiltAngle) * 0.22;
-        targetTilt *= 0.85;
-        wandCursor.style.transform = `translate3d(${mouseX - 16}px, ${mouseY - 16}px, 0)`;
-        wandInner.style.transform = `rotate(${tiltAngle.toFixed(2)}deg)`;
-      }
-
-      if (isCharging) {
-        const heldMs = now - chargeStart;
-        if (heldMs > 160 && hasFinePointer) {
-          wandCursor.classList.add('is-charging');
-        }
-        if (heldMs > 140 && now - lastChargeSpawn > 36) {
-          lastChargeSpawn = now;
-          spawnChargeConverge(mouseX, mouseY);
-        }
+      if (isCharging && now - chargeStart > 120 && now - lastChargeSpawn > 32) {
+        lastChargeSpawn = now;
+        spawnChargeConverge(mouseX, mouseY);
       }
 
       ctx.clearRect(0, 0, viewW, viewH);
@@ -1446,7 +1506,7 @@
           ctx.save();
           ctx.globalAlpha = alpha * 0.85;
           ctx.strokeStyle = p.color;
-          ctx.lineWidth = 2.2 * (1 - t * 0.6);
+          ctx.lineWidth = 2.4 * (1 - t * 0.6);
           ctx.beginPath();
           ctx.arc(p.x, p.y, curR, 0, Math.PI * 2);
           ctx.stroke();
@@ -1456,14 +1516,20 @@
 
         p.vx *= p.drag;
         p.vy = p.vy * p.drag + p.gravity;
+        if (p.type === 'butterfly') {
+          p.vx += Math.sin(p.life * 0.12 + i) * 0.08;
+          p.flapPhase += p.flapSpeed;
+        }
         p.x += p.vx;
         p.y += p.vy;
         p.rot += p.vRot;
 
-        const scale = t < 0.2 ? 0.5 + (t / 0.2) * 0.5 : 1 - (t - 0.2) * 0.45;
+        const scale = t < 0.18 ? 0.45 + (t / 0.18) * 0.55 : 1 - (t - 0.18) * 0.35;
         const r = p.size * Math.max(0.1, scale);
 
-        if (p.type === 'star') {
+        if (p.type === 'butterfly') {
+          drawButterfly(p.x, p.y, r, p.rot, p.flapPhase, p.color, alpha);
+        } else if (p.type === 'star') {
           drawSparkleStar(p.x, p.y, r, p.rot, p.color, alpha);
         } else if (p.type === 'heart') {
           drawHeart(p.x, p.y, r, p.rot, p.color, alpha);
@@ -1478,7 +1544,7 @@
         }
       }
 
-      if (particles.length > 0 || isCharging || Math.abs(tiltAngle) > 0.08) {
+      if (particles.length > 0 || isCharging) {
         rafId = requestAnimationFrame(tick);
       } else {
         rafId = null;
@@ -1505,27 +1571,19 @@
             mouseY = prevTrailY = ny;
           }
 
-          const dx = nx - mouseX;
           mouseX = nx;
           mouseY = ny;
 
-          targetTilt = Math.max(-18, Math.min(18, dx * 0.55));
-
-          if (!wandCursor.classList.contains('is-visible')) {
-            wandCursor.classList.add('is-visible');
-          }
-
-          const interactive = e.target.closest('button, a, input, [role="button"], .mewni-creatures-layer > *');
-          wandCursor.classList.toggle('is-hovering', Boolean(interactive));
-
           const dist = Math.hypot(nx - prevTrailX, ny - prevTrailY);
-          if (dist >= 16) {
-            const steps = Math.min(3, Math.floor(dist / 16));
+          if (dist >= 18) {
+            const steps = Math.min(3, Math.floor(dist / 18));
             for (let s = 1; s <= steps; s++) {
               const ratio = s / steps;
-              const ix = prevTrailX + (nx - prevTrailX) * ratio;
-              const iy = prevTrailY + (ny - prevTrailY) * ratio;
-              spawnStardust(ix, iy, dist / 24);
+              spawnStardust(
+                prevTrailX + (nx - prevTrailX) * ratio,
+                prevTrailY + (ny - prevTrailY) * ratio,
+                dist / 24
+              );
             }
             prevTrailX = nx;
             prevTrailY = ny;
@@ -1535,10 +1593,6 @@
         },
         { passive: true }
       );
-
-      document.addEventListener('pointerleave', () => {
-        wandCursor.classList.remove('is-visible');
-      });
     }
 
     window.addEventListener(
@@ -1551,10 +1605,6 @@
         mouseY = prevTrailY = e.clientY;
         isCharging = true;
         chargeStart = performance.now();
-
-        if (hasFinePointer && e.pointerType !== 'touch') {
-          wandCursor.classList.add('is-visible', 'is-casting');
-        }
         ensureLoop();
       },
       { passive: true }
@@ -1564,10 +1614,6 @@
       if (!isCharging) return;
       const heldMs = performance.now() - chargeStart;
       isCharging = false;
-
-      if (hasFinePointer) {
-        wandCursor.classList.remove('is-casting', 'is-charging');
-      }
 
       if (document.body.dataset.persona === 'alt') {
         const cx = typeof e.clientX === 'number' ? e.clientX : mouseX;
@@ -1584,14 +1630,15 @@
         isCharging = false;
         particles.length = 0;
         ctx.clearRect(0, 0, viewW, viewH);
-        wandCursor.classList.remove('is-visible', 'is-hovering', 'is-casting', 'is-charging');
       }
     });
     personaObserver.observe(document.body, { attributes: true, attributeFilter: ['data-persona'] });
   }
 
-  // 12. 0 KB Web Audio Synth & "Dip Down" Avatar Hold (Module 5)
+  // 12. 0 KB Web Audio Synth & Full-Grid "Dip Down" Butterfly Form FX (acacya Only)
   function initDipDownAndSynthFX() {
+    const CHARGE_MS = 950;
+    const ACTIVE_MS = 5200;
     let chargeNodes = null;
 
     function playMainClick() {
@@ -1621,12 +1668,30 @@
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      const notes = isDipDown
-        ? [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.00]
-        : [587.33, 739.99, 880.00, 1174.66, 1479.98];
 
-      const step = isDipDown ? 0.052 : 0.058;
-      const duration = isDipDown ? 0.68 : 0.48;
+      if (isDipDown) {
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(150, now);
+        sub.frequency.exponentialRampToValueAtTime(42, now + 0.55);
+
+        subGain.gain.setValueAtTime(0.001, now);
+        subGain.gain.linearRampToValueAtTime(0.24, now + 0.015);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+        sub.connect(subGain);
+        subGain.connect(ctx.destination);
+        sub.start(now);
+        sub.stop(now + 0.62);
+      }
+
+      const notes = isDipDown
+        ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98, 1975.53, 2093.0, 2637.02]
+        : [587.33, 739.99, 880.0, 1174.66, 1479.98];
+
+      const step = isDipDown ? 0.045 : 0.058;
+      const duration = isDipDown ? 0.85 : 0.48;
 
       notes.forEach((freq, idx) => {
         const start = now + idx * step;
@@ -1637,7 +1702,7 @@
         oscMain.frequency.setValueAtTime(freq, start);
 
         gainMain.gain.setValueAtTime(0.0001, start);
-        gainMain.gain.linearRampToValueAtTime(isDipDown ? 0.11 : 0.085, start + 0.015);
+        gainMain.gain.linearRampToValueAtTime(isDipDown ? 0.12 : 0.085, start + 0.014);
         gainMain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
         oscMain.connect(gainMain);
@@ -1648,16 +1713,16 @@
         const oscBell = ctx.createOscillator();
         const gainBell = ctx.createGain();
         oscBell.type = 'triangle';
-        oscBell.frequency.setValueAtTime(freq * 2, start);
+        oscBell.frequency.setValueAtTime(freq * 1.5, start);
 
         gainBell.gain.setValueAtTime(0.0001, start);
-        gainBell.gain.linearRampToValueAtTime(isDipDown ? 0.032 : 0.022, start + 0.01);
-        gainBell.gain.exponentialRampToValueAtTime(0.0001, start + duration * 0.65);
+        gainBell.gain.linearRampToValueAtTime(isDipDown ? 0.04 : 0.022, start + 0.01);
+        gainBell.gain.exponentialRampToValueAtTime(0.0001, start + duration * 0.72);
 
         oscBell.connect(gainBell);
         gainBell.connect(ctx.destination);
         oscBell.start(start);
-        oscBell.stop(start + duration * 0.7);
+        oscBell.stop(start + duration * 0.75);
       });
     }
 
@@ -1668,20 +1733,27 @@
 
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
+      const oscHarm = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
       osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(523.25, now + 1.5);
+      osc.frequency.exponentialRampToValueAtTime(659.25, now + CHARGE_MS / 1000);
+
+      oscHarm.type = 'triangle';
+      oscHarm.frequency.setValueAtTime(360, now);
+      oscHarm.frequency.exponentialRampToValueAtTime(987.77, now + CHARGE_MS / 1000);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.035, now + 1.45);
+      gain.gain.linearRampToValueAtTime(0.045, now + (CHARGE_MS - 40) / 1000);
 
       osc.connect(gain);
+      oscHarm.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
+      oscHarm.start(now);
 
-      chargeNodes = { osc, gain };
+      chargeNodes = { osc, oscHarm, gain };
     }
 
     function stopChargeTone() {
@@ -1692,8 +1764,125 @@
         chargeNodes.gain.gain.setValueAtTime(Math.max(chargeNodes.gain.gain.value, 0.0001), now);
         chargeNodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
         chargeNodes.osc.stop(now + 0.07);
+        chargeNodes.oscHarm.stop(now + 0.07);
       } catch (_) {}
       chargeNodes = null;
+    }
+
+    const avatarFrame = $('.avatar-frame');
+    const cards = $$('.bento-card');
+    if (!avatarFrame || !cards.length) return;
+
+    cards.forEach((card) => {
+      if (!card.querySelector('.dd-card-fx')) {
+        const fx = document.createElement('span');
+        fx.className = 'dd-card-fx';
+        fx.setAttribute('aria-hidden', 'true');
+        card.appendChild(fx);
+      }
+    });
+
+    if (!avatarFrame.querySelector('.dd-cheek-marks')) {
+      const marks = document.createElement('span');
+      marks.className = 'dd-cheek-marks';
+      marks.setAttribute('aria-hidden', 'true');
+      marks.innerHTML = '<span>♥</span><span>♥</span>';
+      avatarFrame.appendChild(marks);
+    }
+
+    function ensureOverlay(className) {
+      let el = $(`.${className}`);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = className;
+        el.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(el);
+      }
+      return el;
+    }
+
+    const shockwave1 = ensureOverlay('dd-shockwave');
+    const shockwave2 = ensureOverlay('dd-shockwave-secondary');
+    const magicCircle = ensureOverlay('dd-magic-circle');
+    const auroraFlash = ensureOverlay('dd-aurora-flash');
+
+    let holdTimer = null;
+    let dipDownTimer = null;
+    let holdStartTime = 0;
+    let suppressNextAvatarClick = false;
+
+    function clearDipDown() {
+      if (dipDownTimer) {
+        clearTimeout(dipDownTimer);
+        dipDownTimer = null;
+      }
+      document.body.classList.remove('is-dipping-down');
+      shockwave1.classList.remove('is-active');
+      shockwave2.classList.remove('is-active');
+      magicCircle.classList.remove('is-active');
+      auroraFlash.classList.remove('is-active');
+    }
+
+    function triggerDipDown() {
+      if (document.body.dataset.persona !== 'alt') return;
+
+      document.body.classList.add('is-loaded');
+      suppressNextAvatarClick = true;
+      holdStartTime = 0;
+      avatarFrame.classList.remove('is-charging');
+      stopChargeTone();
+      clearDipDown();
+
+      const avRect = avatarFrame.getBoundingClientRect();
+      const originX = avRect.left + avRect.width / 2;
+      const originY = avRect.top + avRect.height / 2;
+
+      [shockwave1, shockwave2, magicCircle].forEach((el) => {
+        el.style.left = `${originX}px`;
+        el.style.top = `${originY}px`;
+      });
+      auroraFlash.style.setProperty('--dd-origin-x', `${originX}px`);
+      auroraFlash.style.setProperty('--dd-origin-y', `${originY}px`);
+
+      let maxDist = 1;
+      const distances = cards.map((card) => {
+        const r = card.getBoundingClientRect();
+        const d = Math.hypot(r.left + r.width / 2 - originX, r.top + r.height / 2 - originY);
+        if (d > maxDist) maxDist = d;
+        return d;
+      });
+
+      cards.forEach((card, i) => {
+        card.style.setProperty('--dd-delay', `${Math.round((distances[i] / maxDist) * 320)}ms`);
+      });
+
+      void shockwave1.offsetWidth;
+
+      document.body.classList.add('is-dipping-down');
+      shockwave1.classList.add('is-active');
+      shockwave2.classList.add('is-active');
+      magicCircle.classList.add('is-active');
+      auroraFlash.classList.add('is-active');
+      playMagicArpeggio(true);
+
+      if (typeof window.__spawnDipDownStorm === 'function') {
+        window.__spawnDipDownStorm(originX, originY);
+      }
+
+      dipDownTimer = setTimeout(clearDipDown, ACTIVE_MS);
+    }
+
+    function cancelHold() {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      if (holdStartTime && performance.now() - holdStartTime > 240) {
+        suppressNextAvatarClick = true;
+      }
+      holdStartTime = 0;
+      avatarFrame.classList.remove('is-charging');
+      stopChargeTone();
     }
 
     let lastPersona = document.body.dataset.persona || 'main';
@@ -1715,118 +1904,6 @@
       attributeFilter: ['data-persona']
     });
 
-    const avatarFrame = document.querySelector('.avatar-frame');
-    if (!avatarFrame) return;
-
-    if (!avatarFrame.querySelector('.dipdown-hearts')) {
-      const heartsWrap = document.createElement('div');
-      heartsWrap.className = 'dipdown-hearts';
-      heartsWrap.setAttribute('aria-hidden', 'true');
-      heartsWrap.innerHTML = `
-        <svg class="dipdown-heart is-left" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-        </svg>
-        <svg class="dipdown-heart is-right" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-        </svg>
-      `;
-      avatarFrame.appendChild(heartsWrap);
-    }
-
-    let holdTimer = null;
-    let dipDownTimer = null;
-    let starCleanupTimer = null;
-    let holdStartTime = 0;
-    let suppressNextAvatarClick = false;
-
-    function spawnStarRain() {
-      const existingLayer = document.querySelector('.dipdown-star-layer');
-      if (existingLayer) existingLayer.remove();
-      if (starCleanupTimer) clearTimeout(starCleanupTimer);
-
-      const layer = document.createElement('div');
-      layer.className = 'dipdown-star-layer';
-      layer.setAttribute('aria-hidden', 'true');
-
-      const grid = document.querySelector('.bento-grid');
-      const rect = grid ? grid.getBoundingClientRect() : { left: 0, width: window.innerWidth };
-      const minX = Math.max(8, rect.left - 24);
-      const spanX = Math.min(window.innerWidth - 16, rect.width + 48);
-
-      const palette = ['#ffd447', '#ff5ca8', '#ffe680', '#ff85c0', '#ffffff'];
-      const starCount = 40;
-      const frag = document.createDocumentFragment();
-
-      for (let i = 0; i < starCount; i++) {
-        const star = document.createElement('span');
-        star.className = 'dipdown-star';
-
-        const size = 7 + Math.random() * 11;
-        const left = minX + Math.random() * spanX;
-        const delay = Math.random() * 1.45;
-        const duration = 1.65 + Math.random() * 1.05;
-        const drift = (Math.random() - 0.5) * 70;
-        const color = palette[i % palette.length];
-
-        star.style.width = `${size}px`;
-        star.style.height = `${size}px`;
-        star.style.left = `${left}px`;
-        star.style.backgroundColor = color;
-        star.style.boxShadow = `0 0 8px ${color}`;
-        star.style.setProperty('--star-delay', `${delay.toFixed(2)}s`);
-        star.style.setProperty('--star-dur', `${duration.toFixed(2)}s`);
-        star.style.setProperty('--star-drift', `${drift.toFixed(1)}px`);
-
-        frag.appendChild(star);
-      }
-
-      layer.appendChild(frag);
-      document.body.appendChild(layer);
-      starCleanupTimer = setTimeout(() => {
-        layer.remove();
-      }, 3600);
-    }
-
-    function clearDipDown() {
-      if (dipDownTimer) {
-        clearTimeout(dipDownTimer);
-        dipDownTimer = null;
-      }
-      document.body.classList.remove('is-dipping-down');
-    }
-
-    function triggerDipDown() {
-      if (document.body.dataset.persona !== 'alt') return;
-
-      suppressNextAvatarClick = true;
-      avatarFrame.classList.remove('is-charging');
-      stopChargeTone();
-      clearDipDown();
-
-      void document.body.offsetWidth;
-
-      document.body.classList.add('is-dipping-down');
-      playMagicArpeggio(true);
-      spawnStarRain();
-
-      dipDownTimer = setTimeout(() => {
-        document.body.classList.remove('is-dipping-down');
-      }, 3000);
-    }
-
-    function cancelHold() {
-      if (holdTimer) {
-        clearTimeout(holdTimer);
-        holdTimer = null;
-      }
-      if (holdStartTime && performance.now() - holdStartTime > 260) {
-        suppressNextAvatarClick = true;
-      }
-      holdStartTime = 0;
-      avatarFrame.classList.remove('is-charging');
-      stopChargeTone();
-    }
-
     avatarFrame.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (document.body.dataset.persona !== 'alt') return;
@@ -1840,7 +1917,7 @@
       holdTimer = setTimeout(() => {
         holdTimer = null;
         triggerDipDown();
-      }, 1500);
+      }, CHARGE_MS);
     });
 
     avatarFrame.addEventListener('click', (e) => {
@@ -1856,80 +1933,46 @@
     avatarFrame.addEventListener('contextmenu', (e) => {
       if (document.body.dataset.persona === 'alt') e.preventDefault();
     });
-  
-  
-  
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        cancelHold();
+        clearDipDown();
+      }
+    });
   }
- 
-  // 12. Modular Bento Interaction SFX (0 KB Web Audio — Dual Persona)
+
+  // 13. Modular Bento Interaction SFX (Instant Hover Unlock + Dual Persona)
   function initBentoSfx() {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
 
     const MUTE_KEY = 'ak4sh1a_sfx_muted';
-    let sfxCtx = null;
-    let compressor = null;
-    let masterGain = null;
     let isMuted = localStorage.getItem(MUTE_KEY) === 'true';
     let lastHoverAt = 0;
+    let lastHoveredEl = null;
     let aimCombo = 0;
 
     const isAlt = () => document.body.dataset.persona === 'alt';
     const randPitch = (spread = 0.04) => 1 + (Math.random() * 2 - 1) * spread;
 
-    function ensureGraph() {
-      if (!sfxCtx) {
-        sfxCtx = new AudioCtx();
-        compressor = sfxCtx.createDynamicsCompressor();
-        compressor.threshold.setValueAtTime(-16, sfxCtx.currentTime);
-        compressor.knee.setValueAtTime(18, sfxCtx.currentTime);
-        compressor.ratio.setValueAtTime(6, sfxCtx.currentTime);
-        compressor.attack.setValueAtTime(0.003, sfxCtx.currentTime);
-        compressor.release.setValueAtTime(0.12, sfxCtx.currentTime);
-
-        masterGain = sfxCtx.createGain();
-        masterGain.gain.setValueAtTime(isMuted ? 0 : 0.85, sfxCtx.currentTime);
-
-        compressor.connect(masterGain);
-        masterGain.connect(sfxCtx.destination);
-      }
-      return sfxCtx;
+    function getAudioNodes() {
+      if (isMuted) return null;
+      const ctx = getSharedAudioContext();
+      const bus = getSharedSfxBus(ctx);
+      if (!ctx || !bus) return null;
+      return { ctx, compressor: bus.compressor };
     }
 
-    function unlock() {
-      const c = ensureGraph();
-      if (c && c.state === 'suspended') {
-        c.resume().catch(() => {});
-      }
-      return c;
-    }
-
-    // Khởi tạo sẵn audio graph lúc load (nếu trình duyệt đã cấp quyền MEI thì hover kêu luôn không cần click)
-    if (!isMuted) {
-      ensureGraph();
-    }
-
-    const onFirstGesture = () => {
-      const c = unlock();
-      if (c && c.state === 'running') {
-        ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
-          window.removeEventListener(evt, onFirstGesture, { capture: true });
-        });
+    const unlockEvents = ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'wheel'];
+    const handleUnlock = () => {
+      const ctx = getSharedAudioContext();
+      if (ctx && ctx.state === 'running') {
+        unlockEvents.forEach((evt) => window.removeEventListener(evt, handleUnlock, { capture: true }));
       }
     };
+    unlockEvents.forEach((evt) => window.addEventListener(evt, handleUnlock, { capture: true, passive: true }));
 
-    ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
-      window.addEventListener(evt, onFirstGesture, { capture: true, passive: true });
-    });
-
-    function getCtx(allowCreate = true) {
-      if (isMuted) return null;
-      const c = allowCreate ? unlock() : ensureGraph();
-      if (!c) return null;
-      if (!allowCreate && c.state !== 'running') return null;
-      return c;
-    }
-    function tone(c, {
+    function tone(nodes, {
       type = 'sine',
       freq = 440,
       endFreq = null,
@@ -1939,9 +1982,10 @@
       attack = 0.005,
       filterFreq = null
     }) {
-      const t0 = c.currentTime + start;
-      const osc = c.createOscillator();
-      const g = c.createGain();
+      const { ctx, compressor } = nodes;
+      const t0 = ctx.currentTime + start;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
 
       osc.type = type;
       osc.frequency.setValueAtTime(Math.max(20, freq), t0);
@@ -1954,7 +1998,7 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
 
       if (filterFreq) {
-        const filter = c.createBiquadFilter();
+        const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.setValueAtTime(filterFreq, t0);
         osc.connect(filter);
@@ -1968,7 +2012,6 @@
       osc.stop(t0 + dur + 0.02);
     }
 
-    // Phím M để bật/tắt nhanh UI SFX
     window.addEventListener('keydown', (e) => {
       if (e.key.toLowerCase() !== 'm' || e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target && e.target.tagName) || '';
@@ -1976,40 +2019,60 @@
 
       isMuted = !isMuted;
       localStorage.setItem(MUTE_KEY, String(isMuted));
-      if (masterGain && sfxCtx) {
-        masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.85, sfxCtx.currentTime, 0.015);
+      if (sharedSfxBus && sharedAudioCtx) {
+        sharedSfxBus.masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.85, sharedAudioCtx.currentTime, 0.015);
       }
       showToast(isMuted ? 'UI Sound FX: Muted (M)' : 'UI Sound FX: Active (M)');
     });
 
-    // 1. Hover thẻ Bento & nút điều khiển
+    function triggerHoverTone(nodes, scale) {
+      const p = randPitch(0.045);
+      if (isAlt()) {
+        tone(nodes, { type: 'sine', freq: 520 * p, endFreq: 920 * p, dur: 0.042, gain: 0.036 * scale, attack: 0.004 });
+        tone(nodes, { type: 'triangle', freq: 1568 * p, start: 0.012, dur: 0.045, gain: 0.014 * scale, attack: 0.004 });
+      } else {
+        tone(nodes, { type: 'triangle', freq: 145 * p, endFreq: 58 * p, dur: 0.028, gain: 0.042 * scale, attack: 0.002, filterFreq: 680 });
+        tone(nodes, { type: 'sine', freq: 2150 * p, endFreq: 1350 * p, dur: 0.016, gain: 0.012 * scale, attack: 0.001 });
+      }
+    }
+
     function playHover(scale = 1) {
       const now = performance.now();
       if (now - lastHoverAt < 55) return;
       lastHoverAt = now;
 
-      const c = getCtx(false);
-      if (!c) return;
-      const p = randPitch(0.045);
+      const nodes = getAudioNodes();
+      if (!nodes) return;
 
-      if (isAlt()) {
-        tone(c, { type: 'sine', freq: 520 * p, endFreq: 920 * p, dur: 0.042, gain: 0.036 * scale, attack: 0.004 });
-        tone(c, { type: 'triangle', freq: 1568 * p, start: 0.012, dur: 0.045, gain: 0.014 * scale, attack: 0.004 });
-      } else {
-        tone(c, { type: 'triangle', freq: 145 * p, endFreq: 58 * p, dur: 0.028, gain: 0.042 * scale, attack: 0.002, filterFreq: 680 });
-        tone(c, { type: 'sine', freq: 2150 * p, endFreq: 1350 * p, dur: 0.016, gain: 0.012 * scale, attack: 0.001 });
+      if (nodes.ctx.state === 'running') {
+        triggerHoverTone(nodes, scale);
+      } else if (nodes.ctx.state === 'suspended') {
+        nodes.ctx.resume().then(() => {
+          if (nodes.ctx.state === 'running') {
+            triggerHoverTone(nodes, scale);
+          }
+        }).catch(() => {});
       }
     }
 
-    $$('.bento-card, .persona-tab, .quick-copy-btn, .tracker-card, .sub-bento-card, .social-row, .mini-play-btn, .mini-disc-btn, .deck-btn, .deck-play-main, .modal-close')
-      .forEach((el) => {
-        el.addEventListener('pointerenter', (e) => {
-          if (e.pointerType === 'touch') return;
-          playHover(el.classList.contains('bento-card') ? 1 : 0.72);
-        }, { passive: true });
-      });
+    const HOVER_SELECTOR = '.bento-card, .persona-tab, .quick-copy-btn, .tracker-card, .sub-bento-card, .social-row, .mini-play-btn, .mini-disc-btn, .deck-btn, .deck-play-main, .modal-close';
 
-    // 2. Mở / Đóng Modal (bắt trực tiếp qua trạng thái is-open của #modalBackdrop)
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return;
+      const target = e.target.closest(HOVER_SELECTOR);
+      if (!target || target === lastHoveredEl) return;
+      lastHoveredEl = target;
+      playHover(target.classList.contains('bento-card') ? 1 : 0.72);
+    }, { passive: true });
+
+    document.addEventListener('pointerout', (e) => {
+      if (!lastHoveredEl) return;
+      const related = e.relatedTarget;
+      if (!related || !lastHoveredEl.contains(related)) {
+        lastHoveredEl = null;
+      }
+    }, { passive: true });
+
     const backdrop = $('#modalBackdrop');
     if (backdrop) {
       let wasOpen = backdrop.classList.contains('is-open');
@@ -2018,92 +2081,89 @@
         if (isOpen === wasOpen) return;
         wasOpen = isOpen;
 
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
 
         if (isOpen) {
           const activePanel = $('.modal-panel.is-active');
           if (activePanel && activePanel.id === 'panel-secret') {
             if (isAlt()) {
               [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((f, i) => {
-                tone(c, { type: 'sine', freq: f, start: i * 0.042, dur: 0.24, gain: 0.068 });
-                tone(c, { type: 'triangle', freq: f * 2, start: i * 0.042, dur: 0.16, gain: 0.018 });
+                tone(nodes, { type: 'sine', freq: f, start: i * 0.042, dur: 0.24, gain: 0.068 });
+                tone(nodes, { type: 'triangle', freq: f * 2, start: i * 0.042, dur: 0.16, gain: 0.018 });
               });
             } else {
               [110, 130.81, 164.81, 220].forEach((f, i) => {
-                tone(c, { type: 'sawtooth', freq: f, endFreq: f * 1.01, start: i * 0.05, dur: 0.26, gain: 0.045, filterFreq: 850 });
+                tone(nodes, { type: 'sawtooth', freq: f, endFreq: f * 1.01, start: i * 0.05, dur: 0.26, gain: 0.045, filterFreq: 850 });
               });
             }
             return;
           }
 
           if (isAlt()) {
-            tone(c, { type: 'sine', freq: 360, endFreq: 760, dur: 0.075, gain: 0.075, attack: 0.005 });
+            tone(nodes, { type: 'sine', freq: 360, endFreq: 760, dur: 0.075, gain: 0.075, attack: 0.005 });
             [1046.5, 1318.51, 1567.98, 2093.0].forEach((freq, idx) => {
               const st = 0.02 + idx * 0.034;
-              tone(c, { type: 'sine', freq, start: st, dur: 0.22, gain: 0.065, attack: 0.006 });
-              tone(c, { type: 'triangle', freq: freq * 1.5, start: st, dur: 0.14, gain: 0.018, attack: 0.005 });
+              tone(nodes, { type: 'sine', freq, start: st, dur: 0.22, gain: 0.065, attack: 0.006 });
+              tone(nodes, { type: 'triangle', freq: freq * 1.5, start: st, dur: 0.14, gain: 0.018, attack: 0.005 });
             });
           } else {
-            tone(c, { type: 'sine', freq: 162, endFreq: 44, dur: 0.17, gain: 0.14, attack: 0.004 });
-            tone(c, { type: 'triangle', freq: 622.25, start: 0.01, dur: 0.14, gain: 0.048, attack: 0.004, filterFreq: 1600 });
-            tone(c, { type: 'sine', freq: 932.33, start: 0.028, dur: 0.16, gain: 0.036, attack: 0.005, filterFreq: 1800 });
+            tone(nodes, { type: 'sine', freq: 162, endFreq: 44, dur: 0.17, gain: 0.14, attack: 0.004 });
+            tone(nodes, { type: 'triangle', freq: 622.25, start: 0.01, dur: 0.14, gain: 0.048, attack: 0.004, filterFreq: 1600 });
+            tone(nodes, { type: 'sine', freq: 932.33, start: 0.028, dur: 0.16, gain: 0.036, attack: 0.005, filterFreq: 1800 });
           }
         } else {
           if (isAlt()) {
             [987.77, 783.99, 587.33].forEach((freq, idx) => {
-              tone(c, { type: 'sine', freq, start: idx * 0.03, dur: 0.12, gain: 0.055, attack: 0.004 });
+              tone(nodes, { type: 'sine', freq, start: idx * 0.03, dur: 0.12, gain: 0.055, attack: 0.004 });
             });
           } else {
-            tone(c, { type: 'sine', freq: 118, endFreq: 38, dur: 0.12, gain: 0.11, attack: 0.003, filterFreq: 420 });
+            tone(nodes, { type: 'sine', freq: 118, endFreq: 38, dur: 0.12, gain: 0.11, attack: 0.003, filterFreq: 420 });
           }
         }
       });
       modalObs.observe(backdrop, { attributes: true, attributeFilter: ['class'] });
     }
 
-    // 3. Ô Slot 06 (Coming Soon / Spell in progress)
     const slotCard = $('.card-slot');
     if (slotCard) {
       slotCard.addEventListener('click', () => {
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
         if (isAlt()) {
-          tone(c, { type: 'triangle', freq: 330, endFreq: 470, dur: 0.085, gain: 0.075, attack: 0.005 });
-          tone(c, { type: 'triangle', freq: 290, endFreq: 420, start: 0.085, dur: 0.11, gain: 0.075, attack: 0.005 });
+          tone(nodes, { type: 'triangle', freq: 330, endFreq: 470, dur: 0.085, gain: 0.075, attack: 0.005 });
+          tone(nodes, { type: 'triangle', freq: 290, endFreq: 420, start: 0.085, dur: 0.11, gain: 0.075, attack: 0.005 });
         } else {
-          tone(c, { type: 'sine', freq: 96, endFreq: 58, dur: 0.06, gain: 0.12, attack: 0.002 });
-          tone(c, { type: 'sine', freq: 88, endFreq: 52, start: 0.075, dur: 0.07, gain: 0.11, attack: 0.002 });
+          tone(nodes, { type: 'sine', freq: 96, endFreq: 58, dur: 0.06, gain: 0.12, attack: 0.002 });
+          tone(nodes, { type: 'sine', freq: 88, endFreq: 52, start: 0.075, dur: 0.07, gain: 0.11, attack: 0.002 });
         }
       });
     }
 
-    // 4. Copy Email
     $$('[data-copy-email]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
         if (isAlt()) {
-          tone(c, { type: 'sine', freq: 1046.5, dur: 0.15, gain: 0.075, attack: 0.004 });
-          tone(c, { type: 'triangle', freq: 2093.0, dur: 0.11, gain: 0.022, attack: 0.004 });
-          tone(c, { type: 'sine', freq: 1567.98, start: 0.065, dur: 0.22, gain: 0.08, attack: 0.004 });
+          tone(nodes, { type: 'sine', freq: 1046.5, dur: 0.15, gain: 0.075, attack: 0.004 });
+          tone(nodes, { type: 'triangle', freq: 2093.0, dur: 0.11, gain: 0.022, attack: 0.004 });
+          tone(nodes, { type: 'sine', freq: 1567.98, start: 0.065, dur: 0.22, gain: 0.08, attack: 0.004 });
         } else {
-          tone(c, { type: 'triangle', freq: 587.33, dur: 0.07, gain: 0.075, attack: 0.003, filterFreq: 1900 });
-          tone(c, { type: 'sine', freq: 880.0, start: 0.055, dur: 0.12, gain: 0.07, attack: 0.003, filterFreq: 2100 });
+          tone(nodes, { type: 'triangle', freq: 587.33, dur: 0.07, gain: 0.075, attack: 0.003, filterFreq: 1900 });
+          tone(nodes, { type: 'sine', freq: 880.0, start: 0.055, dur: 0.12, gain: 0.07, attack: 0.003, filterFreq: 2100 });
         }
       });
     });
 
-    // 5. Audio Deck Play/Pause & Loop
     const audioEl = $('#bgAudioPlayer');
     [$('#barPlayBtn'), $('#deckPlayBtn')].forEach((btn) => {
       if (!btn) return;
       btn.addEventListener('click', () => {
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
         const willPlay = audioEl ? audioEl.paused : true;
         if (isAlt()) {
-          tone(c, {
+          tone(nodes, {
             type: 'sine',
             freq: willPlay ? 880 : 784,
             endFreq: willPlay ? 1318.51 : 523.25,
@@ -2111,10 +2171,10 @@
             gain: 0.065
           });
         } else if (willPlay) {
-          tone(c, { type: 'sine', freq: 65, endFreq: 165, dur: 0.11, gain: 0.11, attack: 0.005 });
-          tone(c, { type: 'triangle', freq: 720, endFreq: 260, dur: 0.03, gain: 0.06, filterFreq: 1500 });
+          tone(nodes, { type: 'sine', freq: 65, endFreq: 165, dur: 0.11, gain: 0.11, attack: 0.005 });
+          tone(nodes, { type: 'triangle', freq: 720, endFreq: 260, dur: 0.03, gain: 0.06, filterFreq: 1500 });
         } else {
-          tone(c, { type: 'sine', freq: 150, endFreq: 55, dur: 0.095, gain: 0.1, attack: 0.003 });
+          tone(nodes, { type: 'sine', freq: 150, endFreq: 55, dur: 0.095, gain: 0.1, attack: 0.003 });
         }
       }, { capture: true });
     });
@@ -2122,17 +2182,16 @@
     const loopBtn = $('#deckLoopBtn');
     if (loopBtn) {
       loopBtn.addEventListener('click', () => {
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
         if (isAlt()) {
-          tone(c, { type: 'sine', freq: 784, endFreq: 1174.66, dur: 0.06, gain: 0.065, attack: 0.004 });
+          tone(nodes, { type: 'sine', freq: 784, endFreq: 1174.66, dur: 0.06, gain: 0.065, attack: 0.004 });
         } else {
-          tone(c, { type: 'triangle', freq: 420, endFreq: 130, dur: 0.038, gain: 0.075, attack: 0.002, filterFreq: 1400 });
+          tone(nodes, { type: 'triangle', freq: 420, endFreq: 130, dur: 0.038, gain: 0.075, attack: 0.002, filterFreq: 1400 });
         }
       });
     }
 
-    // 6. Mini Aim Trainer (Gridshot)
     const aimArena = $('#aimArena');
     const aimOverlay = $('#aimOverlay');
     const aimStartBtn = $('#aimStartBtn');
@@ -2140,15 +2199,15 @@
     if (aimStartBtn) {
       aimStartBtn.addEventListener('click', () => {
         aimCombo = 0;
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
         if (isAlt()) {
           [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-            tone(c, { type: 'sine', freq: f, start: i * 0.045, dur: 0.14, gain: 0.07 });
+            tone(nodes, { type: 'sine', freq: f, start: i * 0.045, dur: 0.14, gain: 0.07 });
           });
         } else {
-          tone(c, { type: 'triangle', freq: 440, dur: 0.06, gain: 0.08, filterFreq: 1600 });
-          tone(c, { type: 'sine', freq: 880, start: 0.07, dur: 0.12, gain: 0.085, filterFreq: 2000 });
+          tone(nodes, { type: 'triangle', freq: 440, dur: 0.06, gain: 0.08, filterFreq: 1600 });
+          tone(nodes, { type: 'sine', freq: 880, start: 0.07, dur: 0.12, gain: 0.085, filterFreq: 2000 });
         }
       });
     }
@@ -2156,55 +2215,54 @@
     if (aimArena) {
       aimArena.addEventListener('pointerdown', (e) => {
         if (aimOverlay && !aimOverlay.classList.contains('is-hidden')) return;
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
 
         if (e.target.closest('.aim-target')) {
           aimCombo += 1;
           if (isAlt()) {
             const scale = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
             const note = scale[(aimCombo - 1) % scale.length];
-            tone(c, { type: 'sine', freq: 660, endFreq: 1320, dur: 0.048, gain: 0.075, attack: 0.002 });
-            tone(c, { type: 'sine', freq: note, start: 0.012, dur: 0.16, gain: 0.065, attack: 0.004 });
+            tone(nodes, { type: 'sine', freq: 660, endFreq: 1320, dur: 0.048, gain: 0.075, attack: 0.002 });
+            tone(nodes, { type: 'sine', freq: note, start: 0.012, dur: 0.16, gain: 0.065, attack: 0.004 });
           } else {
             const p = randPitch(0.03);
-            tone(c, { type: 'triangle', freq: 1850 * p, endFreq: 310 * p, dur: 0.042, gain: 0.095, attack: 0.001, filterFreq: 2600 });
-            tone(c, { type: 'sine', freq: 145, endFreq: 48, dur: 0.055, gain: 0.11, attack: 0.002 });
+            tone(nodes, { type: 'triangle', freq: 1850 * p, endFreq: 310 * p, dur: 0.042, gain: 0.095, attack: 0.001, filterFreq: 2600 });
+            tone(nodes, { type: 'sine', freq: 145, endFreq: 48, dur: 0.055, gain: 0.11, attack: 0.002 });
           }
         } else if (e.target === aimArena) {
           aimCombo = 0;
           if (isAlt()) {
-            tone(c, { type: 'sine', freq: 310, endFreq: 195, dur: 0.065, gain: 0.055, attack: 0.003 });
+            tone(nodes, { type: 'sine', freq: 310, endFreq: 195, dur: 0.065, gain: 0.055, attack: 0.003 });
           } else {
-            tone(c, { type: 'sine', freq: 112, endFreq: 62, dur: 0.05, gain: 0.08, attack: 0.002 });
+            tone(nodes, { type: 'sine', freq: 112, endFreq: 62, dur: 0.05, gain: 0.08, attack: 0.002 });
           }
         }
       }, { capture: true });
     }
 
-    // 7. Chạm / kéo sticker Mewni quanh khung Bento (Cloudy, bướm, sao, vương miện)
     $$('.mewni-creatures-layer > *').forEach((el) => {
       const isCloudy = el.classList.contains('mewni-cloudy');
       el.addEventListener('pointerdown', () => {
         if (!isAlt()) return;
-        const c = getCtx(true);
-        if (!c) return;
+        const nodes = getAudioNodes();
+        if (!nodes) return;
         const p = randPitch(0.06);
 
         if (isCloudy) {
-          tone(c, { type: 'sine', freq: 560 * p, endFreq: 940 * p, dur: 0.075, gain: 0.075, attack: 0.005 });
-          tone(c, { type: 'sine', freq: 940 * p, endFreq: 720 * p, start: 0.065, dur: 0.085, gain: 0.06, attack: 0.004 });
+          tone(nodes, { type: 'sine', freq: 560 * p, endFreq: 940 * p, dur: 0.075, gain: 0.075, attack: 0.005 });
+          tone(nodes, { type: 'sine', freq: 940 * p, endFreq: 720 * p, start: 0.065, dur: 0.085, gain: 0.06, attack: 0.004 });
         } else {
-          tone(c, { type: 'sine', freq: 1174.66 * p, dur: 0.14, gain: 0.055, attack: 0.004 });
-          tone(c, { type: 'triangle', freq: 1760 * p, start: 0.025, dur: 0.15, gain: 0.032, attack: 0.004 });
+          tone(nodes, { type: 'sine', freq: 1174.66 * p, dur: 0.14, gain: 0.055, attack: 0.004 });
+          tone(nodes, { type: 'triangle', freq: 1760 * p, start: 0.025, dur: 0.15, gain: 0.032, attack: 0.004 });
         }
       }, { passive: true });
     });
   }
 
-
   // Boot Sequence
   document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => document.body.classList.add('is-loaded'), 1200);
     initSpotlight();
     initPersonaSwitcher();
     initClocks();
