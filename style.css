@@ -2589,21 +2589,167 @@ body[data-persona="alt"] .mewni-fx-canvas {
 }
 
 /* ==========================================================================
-   DIP DOWN — BUTTERFLY FORM OVERDRIVE (Single Sweep & Zero Card Reload)
+   18. Mobile Touch Fix, Disc Layer Fix, Mewni Motion, Dip Down & Low-Spec
    ========================================================================== */
 
-/* Khóa chết animation gốc của .bento-card sau khi load xong trang (1.2s),
-   đồng thời đè luôn mọi rule body.is-dipping-down .bento-card cũ còn sót phía trên */
+/* --- Fix 1: Chặn popup lưu ảnh / tràn ảnh khi hold avatar trên mobile --- */
+.avatar-frame {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: manipulation;
+}
+
+body[data-persona="alt"] .avatar-frame {
+  touch-action: none;
+}
+
+.avatar-frame img,
+.persona-card-av {
+  pointer-events: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* --- Fix 2: Bỏ clip-path / cached layer gây treo đĩa đen & ảnh cũ --- */
+.mini-disc,
+.vinyl-disc {
+  clip-path: none;
+  backface-visibility: visible;
+  will-change: auto;
+  isolation: isolate;
+}
+
+.mini-disc.is-spinning,
+.vinyl-disc.is-spinning {
+  will-change: auto;
+}
+
+.mini-disc img,
+.vinyl-label img {
+  border-radius: 50%;
+}
+
+/* --- Fix 3: Chuyển động nhẹ thuần GPU (transform/opacity) cho decor Mewni --- */
+/* Hover dùng scale riêng để không đè transform animation hoặc translate kéo thả */
+body[data-persona="alt"] .mewni-creatures-layer > *:hover {
+  transform: none;
+  scale: 1.07;
+}
+
+@keyframes mewniFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(0, -7px, 0); }
+}
+
+@keyframes mewniFloatTilt {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50%      { transform: translate3d(0, -6px, 0) rotate(3deg); }
+}
+
+@keyframes mewniFlutter {
+  0%, 100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(-5deg); }
+  50%      { transform: translate3d(0, -7px, 0) scale3d(0.78, 1.06, 1) rotate(5deg); }
+}
+
+@keyframes mewniSpinSlow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes mewniTwinkle {
+  0%, 100% { opacity: 0.55; transform: scale3d(0.84, 0.84, 1) rotate(0deg); }
+  50%      { opacity: 1;    transform: scale3d(1.12, 1.12, 1) rotate(12deg); }
+}
+
+@keyframes puppyTailWag {
+  0%, 100% { transform: rotate(-8deg); }
+  50%      { transform: rotate(12deg); }
+}
+
+/* Animate SVG con để không đè transform: scale(0.72) của .mewni-cloudy trên mobile */
+body[data-persona="alt"] .mewni-cloudy > svg {
+  animation: mewniFloat 5.6s ease-in-out infinite;
+}
+
+body[data-persona="alt"] .mewni-mini-cloud.mc-left > svg {
+  animation: mewniFloat 6.4s ease-in-out -1.5s infinite;
+}
+
+body[data-persona="alt"] .mewni-mini-cloud.mc-right > svg {
+  animation: mewniFloat 5.2s ease-in-out -3s infinite;
+}
+
+body[data-persona="alt"] .mewni-royal-crown > svg {
+  animation: mewniFloatTilt 4.8s ease-in-out -0.8s infinite;
+}
+
+body[data-persona="alt"] .mewni-winged-charm > svg {
+  animation: mewniFloat 4.2s ease-in-out -2.1s infinite;
+}
+
+body[data-persona="alt"] .mewni-mini-rift > svg {
+  animation: mewniSpinSlow 16s linear infinite;
+}
+
+body[data-persona="alt"] .mewni-butterfly.bf-1 { animation: mewniFlutter 2.9s ease-in-out infinite; }
+body[data-persona="alt"] .mewni-butterfly.bf-2 { animation: mewniFlutter 3.4s ease-in-out -1.1s infinite; }
+body[data-persona="alt"] .mewni-butterfly.bf-3 { animation: mewniFlutter 2.6s ease-in-out -0.6s infinite; }
+
+body[data-persona="alt"] .mewni-charm.ch-heart       { animation: mewniFloatTilt 4.6s ease-in-out -1.2s infinite; }
+body[data-persona="alt"] .mewni-charm.ch-diamond     { animation: mewniFloatTilt 5.1s ease-in-out -2.4s infinite; }
+body[data-persona="alt"] .mewni-charm.ch-moon        { animation: mewniFloatTilt 5.8s ease-in-out -0.5s infinite; }
+body[data-persona="alt"] .mewni-charm.ch-bottom-star { animation: mewniFloat 4.4s ease-in-out -1.8s infinite; }
+
+body[data-persona="alt"] .mewni-float-star.fs-1  { animation: mewniTwinkle 3.1s ease-in-out infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-2  { animation: mewniTwinkle 3.8s ease-in-out -1.0s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-3  { animation: mewniTwinkle 2.8s ease-in-out -0.4s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-4  { animation: mewniTwinkle 4.2s ease-in-out -2.0s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-5  { animation: mewniTwinkle 3.4s ease-in-out -1.5s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-6  { animation: mewniTwinkle 2.9s ease-in-out -0.8s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-7  { animation: mewniTwinkle 4.0s ease-in-out -2.6s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-8  { animation: mewniTwinkle 3.3s ease-in-out -1.8s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-9  { animation: mewniTwinkle 3.7s ease-in-out -0.2s infinite; }
+body[data-persona="alt"] .mewni-float-star.fs-10 { animation: mewniTwinkle 4.4s ease-in-out -1.3s infinite; }
+
+body[data-persona="alt"] .laser-puppy-buddy:not(.is-firing) .puppy-body > path:first-child {
+  transform-box: view-box;
+  transform-origin: 43px 32px;
+  animation: puppyTailWag 2.8s ease-in-out infinite;
+}
+
+/* Tự động tạm dừng toàn bộ animation trang trí khi mở modal / ẩn tab / đang kéo */
+body.modal-open .mewni-creatures-layer *,
+body.is-tab-hidden .mewni-creatures-layer *,
+body.modal-open .laser-puppy-buddy .puppy-body > path:first-child,
+body.is-tab-hidden .laser-puppy-buddy .puppy-body > path:first-child,
+body[data-persona="alt"] .mewni-creatures-layer > *.is-dragging,
+body[data-persona="alt"] .mewni-creatures-layer > *.is-dragging > svg {
+  animation-play-state: paused !important;
+}
+
+/* --- DIP DOWN — BUTTERFLY FORM OVERDRIVE (Single Sweep & Optimized) --- */
 body.is-loaded .bento-card,
 body.is-dipping-down .bento-card {
   animation: none !important;
+}
+
+/* Ẩn hoàn toàn các lớp phủ Dip Down khi đang ở chế độ tối */
+body:not([data-persona="alt"]) .dd-card-fx,
+body:not([data-persona="alt"]) .dd-shockwave,
+body:not([data-persona="alt"]) .dd-shockwave-secondary,
+body:not([data-persona="alt"]) .dd-magic-circle,
+body:not([data-persona="alt"]) .dd-aurora-flash {
+  display: none;
 }
 
 .bento-card {
   position: relative;
 }
 
-/* Lớp phủ hiệu ứng riêng bên trong từng thẻ Bento */
 .dd-card-fx {
   position: absolute;
   inset: 0;
@@ -2614,11 +2760,10 @@ body.is-dipping-down .bento-card {
   overflow: hidden;
   border: 1.5px solid rgba(255, 212, 71, 0.85);
   box-shadow:
-    inset 0 0 22px rgba(255, 92, 168, 0.42),
-    inset 0 0 42px rgba(255, 212, 71, 0.25);
+    inset 0 0 22px rgba(255, 212, 71, 0.48),
+    inset 0 0 18px rgba(255, 92, 168, 0.42);
 }
 
-/* Luồng ánh sáng lăng kính quét chéo qua từng thẻ (chỉ chạy đúng 1 lần) */
 .dd-card-fx::before {
   content: '';
   position: absolute;
@@ -2626,9 +2771,9 @@ body.is-dipping-down .bento-card {
   background: linear-gradient(
     115deg,
     transparent 32%,
-    rgba(255, 255, 255, 0.58) 46%,
-    rgba(255, 212, 71, 0.68) 50%,
-    rgba(255, 92, 168, 0.58) 54%,
+    rgba(255, 255, 255, 0.54) 46%,
+    rgba(255, 212, 71, 0.62) 50%,
+    rgba(255, 92, 168, 0.52) 54%,
     transparent 68%
   );
   transform: translate3d(-120%, 0, 0);
@@ -2642,7 +2787,6 @@ body.is-dipping-down .dd-card-fx::before {
   animation: ddPrismSweep 1.25s cubic-bezier(0.16, 1, 0.3, 1) var(--dd-delay, 0ms) 1 forwards;
 }
 
-/* Giai đoạn gồng năng lượng trên Avatar */
 .avatar-frame {
   position: relative;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
@@ -2652,12 +2796,11 @@ body.is-dipping-down .dd-card-fx::before {
   transform: scale(1.07);
   box-shadow:
     0 0 0 3px rgba(255, 92, 168, 0.9),
-    0 0 28px rgba(255, 92, 168, 0.85),
-    0 0 56px rgba(255, 212, 71, 0.75);
+    0 0 24px rgba(255, 92, 168, 0.72),
+    0 0 42px rgba(255, 212, 71, 0.62);
   animation: ddAvatarTremor 0.11s infinite alternate;
 }
 
-/* Dấu trái tim phát sáng trên má khi hóa Butterfly Form */
 .dd-cheek-marks {
   position: absolute;
   inset: 0;
@@ -2676,10 +2819,7 @@ body.is-dipping-down .dd-card-fx::before {
   font-size: 13px;
   line-height: 1;
   color: #ff4d9e;
-  text-shadow:
-    0 0 6px #ffffff,
-    0 0 12px #ff5ca8,
-    0 0 20px #ffd166;
+  text-shadow: 0 0 6px #ffffff, 0 0 12px #ff5ca8;
 }
 
 .avatar-frame.is-charging .dd-cheek-marks,
@@ -2692,12 +2832,10 @@ body.is-dipping-down .avatar-frame {
   transform: scale(1.09);
   box-shadow:
     0 0 0 3px #ffd166,
-    0 0 26px #ff5ca8,
-    0 0 58px rgba(255, 212, 71, 0.95),
-    0 0 90px rgba(114, 239, 221, 0.65);
+    0 0 24px #ff5ca8,
+    0 0 48px rgba(255, 212, 71, 0.85);
 }
 
-/* Vòng tròn ma thuật Mewni xoay quanh Avatar */
 .dd-magic-circle {
   position: fixed;
   width: 240px;
@@ -2709,12 +2847,9 @@ body.is-dipping-down .avatar-frame {
   z-index: 45;
   opacity: 0;
   transform: scale(0.35) rotate(0deg);
-  background:
-    radial-gradient(circle, rgba(255, 230, 128, 0.38) 0%, rgba(255, 92, 168, 0.16) 48%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 230, 128, 0.36) 0%, rgba(255, 92, 168, 0.14) 48%, transparent 70%);
   border: 2px dashed rgba(255, 212, 71, 0.9);
-  box-shadow:
-    0 0 32px rgba(255, 92, 168, 0.65),
-    inset 0 0 28px rgba(255, 212, 71, 0.6);
+  box-shadow: 0 0 24px rgba(255, 92, 168, 0.52);
 }
 
 .dd-magic-circle::before,
@@ -2736,14 +2871,14 @@ body.is-dipping-down .avatar-frame {
   animation: ddMagicCircleSpin 5.2s cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
 }
 
-/* Sóng xung kích kép bung toàn màn hình */
+/* Base 240px -> scale(9) nhẹ GPU hơn rất nhiều so với 40px -> scale(58) */
 .dd-shockwave,
 .dd-shockwave-secondary {
   position: fixed;
-  width: 40px;
-  height: 40px;
-  margin-left: -20px;
-  margin-top: -20px;
+  width: 240px;
+  height: 240px;
+  margin-left: -120px;
+  margin-top: -120px;
   border-radius: 50%;
   pointer-events: none;
   z-index: 46;
@@ -2751,143 +2886,118 @@ body.is-dipping-down .avatar-frame {
 }
 
 .dd-shockwave {
-  border: 4px solid #ffd166;
-  box-shadow:
-    0 0 36px #ff5ca8,
-    inset 0 0 28px #ffd166;
+  border: 5px solid #ffd166;
+  box-shadow: 0 0 18px #ff5ca8;
 }
 
 .dd-shockwave-secondary {
   border: 3px solid #72efdd;
-  box-shadow: 0 0 30px rgba(114, 239, 221, 0.9);
+  box-shadow: 0 0 14px rgba(114, 239, 221, 0.8);
 }
 
 .dd-shockwave.is-active {
-  animation: ddShockwaveBlast 1.15s cubic-bezier(0.12, 0.85, 0.25, 1) 1 forwards;
+  animation: ddShockwaveBlast 1.1s cubic-bezier(0.12, 0.85, 0.25, 1) 1 forwards;
 }
 
 .dd-shockwave-secondary.is-active {
-  animation: ddShockwaveBlast 1.35s cubic-bezier(0.12, 0.85, 0.25, 1) 0.12s 1 forwards;
+  animation: ddShockwaveBlast 1.3s cubic-bezier(0.12, 0.85, 0.25, 1) 0.12s 1 forwards;
 }
 
-/* Hào quang toàn màn hình */
 .dd-aurora-flash {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 44;
   opacity: 0;
-  background:
-    radial-gradient(circle at var(--dd-origin-x, 50%) var(--dd-origin-y, 30%), rgba(255, 248, 214, 0.72) 0%, rgba(255, 92, 168, 0.28) 38%, rgba(157, 78, 221, 0.16) 72%, transparent 100%);
-  box-shadow:
-    inset 0 0 75px rgba(255, 212, 71, 0.55),
-    inset 0 0 140px rgba(255, 92, 168, 0.38);
+  background: radial-gradient(
+    circle at var(--dd-origin-x, 50%) var(--dd-origin-y, 30%),
+    rgba(255, 248, 214, 0.68) 0%,
+    rgba(255, 92, 168, 0.24) 38%,
+    rgba(157, 78, 221, 0.12) 72%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 70px rgba(255, 212, 71, 0.42);
 }
 
 .dd-aurora-flash.is-active {
   animation: ddAuroraPulse 5.2s ease-out 1 forwards;
 }
 
-/* Keyframes */
 @keyframes ddAvatarTremor {
-  0% { transform: scale(1.06) translate3d(-1px, 0.5px, 0); }
+  0%   { transform: scale(1.06) translate3d(-1px, 0.5px, 0); }
   100% { transform: scale(1.08) translate3d(1px, -0.5px, 0); }
 }
 
 @keyframes ddShockwaveBlast {
-  0% {
-    opacity: 1;
-    transform: scale(0.4);
-  }
-  70% {
-    opacity: 0.75;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(58);
-  }
+  0%   { opacity: 1; transform: scale3d(0.1, 0.1, 1); }
+  70%  { opacity: 0.7; }
+  100% { opacity: 0; transform: scale3d(9, 9, 1); }
 }
 
 @keyframes ddMagicCircleSpin {
-  0% {
-    opacity: 0;
-    transform: scale(0.25) rotate(0deg);
-  }
-  10% {
-    opacity: 0.95;
-    transform: scale(1.08) rotate(45deg);
-  }
-  82% {
-    opacity: 0.85;
-    transform: scale(1) rotate(310deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.25) rotate(360deg);
-  }
+  0%   { opacity: 0;    transform: scale3d(0.25, 0.25, 1) rotate(0deg); }
+  10%  { opacity: 0.95; transform: scale3d(1.08, 1.08, 1) rotate(45deg); }
+  82%  { opacity: 0.85; transform: scale3d(1, 1, 1) rotate(310deg); }
+  100% { opacity: 0;    transform: scale3d(1.25, 1.25, 1) rotate(360deg); }
 }
 
 @keyframes ddAuroraPulse {
-  0% {
-    opacity: 0;
-  }
-  6% {
-    opacity: 1;
-  }
-  22% {
-    opacity: 0.68;
-  }
-  78% {
-    opacity: 0.42;
-  }
-  100% {
-    opacity: 0;
-  }
+  0%   { opacity: 0; }
+  6%   { opacity: 1; }
+  22%  { opacity: 0.68; }
+  78%  { opacity: 0.4; }
+  100% { opacity: 0; }
 }
 
+/* Chỉ animate opacity (0 repaint trên 9 thẻ Bento) */
 @keyframes ddCardAura {
-  0% {
-    opacity: 0;
-    box-shadow:
-      inset 0 0 0 rgba(255, 92, 168, 0),
-      0 0 0 rgba(255, 212, 71, 0);
-  }
-  10% {
-    opacity: 1;
-    box-shadow:
-      inset 0 0 32px rgba(255, 212, 71, 0.65),
-      inset 0 0 18px rgba(255, 92, 168, 0.6),
-      0 0 28px rgba(255, 212, 71, 0.55);
-  }
-  75% {
-    opacity: 0.82;
-    box-shadow:
-      inset 0 0 20px rgba(255, 92, 168, 0.35),
-      0 0 16px rgba(255, 212, 71, 0.3);
-  }
-  95%,
-  100% {
-    opacity: 0;
-    box-shadow:
-      inset 0 0 0 rgba(255, 92, 168, 0),
-      0 0 0 rgba(255, 212, 71, 0);
-  }
+  0%   { opacity: 0; }
+  10%  { opacity: 1; }
+  75%  { opacity: 0.8; }
+  95%, 100% { opacity: 0; }
 }
 
 @keyframes ddPrismSweep {
-  0% {
-    transform: translate3d(-120%, 0, 0);
-  }
-  100% {
-    transform: translate3d(140%, 0, 0);
-  }
+  0%   { transform: translate3d(-120%, 0, 0); }
+  100% { transform: translate3d(140%, 0, 0); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dd-shockwave,
-  .dd-shockwave-secondary,
-  .dd-magic-circle,
-  .dd-card-fx::before {
+/* --- Auto Low-Spec Fallback (máy rất yếu <= 2 core / <= 2GB RAM / Save-Data) --- */
+body.is-low-spec .mewni-sky {
+  clip-path: none !important;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+body.is-low-spec[data-persona="alt"] .mewni-sky {
+  opacity: 1;
+}
+
+body.is-low-spec .portal-ring,
+body.is-low-spec .card-glow,
+body.is-low-spec .dd-shockwave-secondary {
+  display: none !important;
+}
+
+body.is-low-spec .dd-aurora-flash,
+body.is-low-spec .dd-magic-circle,
+body.is-low-spec .bento-card {
+  box-shadow: none;
+}
+
+body.is-low-spec .dd-card-fx {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 212, 71, 0.72);
+}
+
+body.is-low-spec .mewni-float-star,
+body.is-low-spec .mewni-mini-cloud > svg {
+  animation: none !important;
+}
+
+
+/* Ẩn hẳn thẻ Secret trên điện thoại / tablet cảm ứng */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  [data-modal="secret"] {
     display: none !important;
   }
 }
@@ -2897,6 +3007,13 @@ body.is-dipping-down .avatar-frame {
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
+  .dd-shockwave,
+  .dd-shockwave-secondary,
+  .dd-magic-circle,
+  .dd-card-fx::before {
+    display: none !important;
+  }
+
   *,
   *::before,
   *::after {

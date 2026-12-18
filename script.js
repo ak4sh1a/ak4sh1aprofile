@@ -1,4 +1,4 @@
-// ak4sh1a // Interactive Bento Engine (GPU-Accelerated & Zero Card Reload)
+// ak4sh1a // Interactive Bento Engine (Full Optimized & Fixed Build)
 
 (() => {
   'use strict';
@@ -6,7 +6,45 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
 
-  // Shared Single Web Audio Context
+  // Auto low-spec profile for weak PCs / old phones / Save-Data
+  const isLowSpec = (() => {
+    const cores = navigator.hardwareConcurrency || 4;
+    const mem = navigator.deviceMemory || 4;
+    const conn = navigator.connection || {};
+    const slowNet = Boolean(conn.saveData || /2g/.test(conn.effectiveType || ''));
+    return cores <= 2 || mem <= 2 || slowNet;
+  })();
+  if (isLowSpec) {
+    document.body.classList.add('is-low-spec');
+  }
+
+  // Lazy-load only the 1 active sky wallpaper into RAM
+  let skyCleanupTimer = null;
+  function ensureSkyImage(skyKey) {
+    const map = {
+      day: '.sky-day .sky-bg-img',
+      sunset: '.sky-sunset .sky-bg-img',
+      night: '.sky-night .sky-bg-img'
+    };
+    const activeSel = map[skyKey] || map.day;
+    const activeImg = $(activeSel);
+    if (activeImg && !activeImg.getAttribute('src') && activeImg.dataset.src) {
+      activeImg.src = activeImg.dataset.src;
+    }
+    clearTimeout(skyCleanupTimer);
+    skyCleanupTimer = setTimeout(() => {
+      const currentSky = document.body.dataset.sky || 'day';
+      Object.entries(map).forEach(([key, sel]) => {
+        if (key === currentSky) return;
+        const img = $(sel);
+        if (img && img.dataset.src && img.getAttribute('src')) {
+          img.removeAttribute('src');
+        }
+      });
+    }, 950);
+  }
+
+  // Shared Single Web Audio Context (created lazily on first gesture)
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let sharedAudioCtx = null;
   let sharedSfxBus = null;
@@ -43,10 +81,6 @@
     return sharedSfxBus;
   }
 
-  if (AudioCtx) {
-    getSharedAudioContext();
-  }
-
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('is-tab-hidden', document.hidden);
   });
@@ -67,19 +101,18 @@
 
   // 2. Cached Card Radial Glow (Desktop Pointer Only, Main Persona Only)
   function initSpotlight() {
-    if (!window.matchMedia('(hover: hover)').matches) return;
+    if (isLowSpec || !window.matchMedia('(hover: hover)').matches) return;
 
-    const root = document.documentElement;
     const cards = $$('.bento-card');
     let cardRects = [];
-    let pointerX = window.innerWidth * 0.5;
-    let pointerY = window.innerHeight * 0.5;
+    let pointerX = 0;
+    let pointerY = 0;
     let rafPending = false;
 
     function refreshCardRects() {
       cardRects = cards.map((card) => {
         const r = card.getBoundingClientRect();
-        return { el: card, left: r.left, top: r.top };
+        return { el: card, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       });
     }
 
@@ -88,14 +121,12 @@
       if (document.body.dataset.persona === 'alt' || document.body.classList.contains('modal-open')) {
         return;
       }
-
-      root.style.setProperty('--mouse-x', `${pointerX}px`);
-      root.style.setProperty('--mouse-y', `${pointerY}px`);
-
-      for (let i = 0; i < cardRects.length; i++) {
-        const item = cardRects[i];
-        item.el.style.setProperty('--card-x', `${pointerX - item.left}px`);
-        item.el.style.setProperty('--card-y', `${pointerY - item.top}px`);
+      const hit = cardRects.find(
+        (c) => pointerX >= c.left && pointerX <= c.right && pointerY >= c.top && pointerY <= c.bottom
+      );
+      if (hit) {
+        hit.el.style.setProperty('--card-x', `${pointerX - hit.left}px`);
+        hit.el.style.setProperty('--card-y', `${pointerY - hit.top}px`);
       }
     }
 
@@ -165,18 +196,40 @@
 
     if (!titleEl || !personaButtons.length) return;
 
+    // Prevent native drag/save ghost on avatars and disc art
+    $$('#activeAvatarImg, #miniDiscArt, #vinylCoverImg, .persona-card-av').forEach((el) => {
+      el.draggable = false;
+      el.setAttribute('draggable', 'false');
+    });
+
+    // Preload small avatar images immediately so switching never lags
+    const seenAvatars = new Set();
+    personaButtons.forEach((btn) => {
+      const av = btn.dataset.avatar;
+      if (av && !seenAvatars.has(av)) {
+        seenAvatars.add(av);
+        const img = new Image();
+        img.src = av;
+      }
+    });
+
     document.body.dataset.persona = 'main';
     scrambleText(titleEl, titleEl.dataset.text || 'ak4sh1a');
 
-    setTimeout(() => {
-      const sky = document.body.dataset.sky || 'day';
-      const img = new Image();
-      img.src = `assets/mewni-${sky}.jpg`;
-    }, 1200);
+    // Only preload sky wallpaper on idle if device is not low-spec
+    if (!isLowSpec) {
+      setTimeout(() => {
+        ensureSkyImage(document.body.dataset.sky || 'day');
+      }, 1500);
+    }
 
     let currentPersona = 'main';
 
     function triggerPortalTransition(targetKey, btn, event) {
+      if (targetKey === 'alt') {
+        ensureSkyImage(document.body.dataset.sky || 'day');
+      }
+
       const rect = btn.getBoundingClientRect();
       const originX = rect.width > 0 ? rect.left + rect.width / 2 : (event.clientX || window.innerWidth * 0.5);
       const originY = rect.height > 0 ? rect.top + rect.height / 2 : (event.clientY || window.innerHeight * 0.5);
@@ -185,7 +238,7 @@
       document.documentElement.style.setProperty('--portal-y', `${originY}px`);
       document.body.dataset.persona = targetKey;
 
-      if (portalRing) {
+      if (portalRing && !isLowSpec) {
         portalRing.classList.remove('is-opening', 'is-closing');
         void portalRing.offsetWidth;
         portalRing.classList.add(targetKey === 'alt' ? 'is-opening' : 'is-closing');
@@ -216,17 +269,14 @@
         if (subEl) subEl.innerHTML = newSub;
 
         if (avatarImg) {
-          avatarImg.style.opacity = '0.35';
           avatarImg.src = newAvatar;
           avatarImg.alt = `${newName} avatar`;
           avatarImg.style.display = 'block';
+          avatarImg.style.opacity = '1';
           if (avatarFallback) {
             avatarFallback.style.display = 'none';
             avatarFallback.textContent = newName.charAt(0).toUpperCase();
           }
-          requestAnimationFrame(() => {
-            avatarImg.style.opacity = '1';
-          });
         }
 
         if (typeof window.__setPersonaTrack === 'function') {
@@ -239,6 +289,7 @@
   // 4. Live Hanoi Clock (GMT+7) & Birthday Countdown (August 22)
   function initClocks() {
     const liveClockEl = $('#liveClock');
+    const identityPanel = $('#panel-identity');
     const cdDays = $('#cdDays');
     const cdHours = $('#cdHours');
     const cdMins = $('#cdMins');
@@ -252,6 +303,8 @@
     });
 
     const pad = (n) => String(n).padStart(2, '0');
+    let lastClockText = '';
+    let cdInitialized = false;
 
     function getNextBirthdayUTC(nowMs) {
       const gmt7Now = new Date(nowMs + 7 * 3600 * 1000);
@@ -267,6 +320,17 @@
       return Date.UTC(targetYear, 7, 22, -7, 0, 0);
     }
 
+    function updateCountdown(now) {
+      if (!cdDays || !cdHours || !cdMins || !cdSecs) return;
+      const diff = Math.max(0, getNextBirthdayUTC(now) - now);
+      const totalSeconds = Math.floor(diff / 1000);
+
+      cdDays.textContent = pad(Math.floor(totalSeconds / 86400));
+      cdHours.textContent = pad(Math.floor((totalSeconds % 86400) / 3600));
+      cdMins.textContent = pad(Math.floor((totalSeconds % 3600) / 60));
+      cdSecs.textContent = pad(totalSeconds % 60);
+    }
+
     function updateTimers() {
       const now = Date.now();
 
@@ -280,26 +344,33 @@
       }
       if (document.body.dataset.sky !== nextSky) {
         document.body.dataset.sky = nextSky;
+        if (document.body.dataset.persona === 'alt') {
+          ensureSkyImage(nextSky);
+        }
       }
 
       if (liveClockEl) {
-        liveClockEl.textContent = hanoiFormatter.format(now);
+        const formatted = hanoiFormatter.format(now);
+        if (formatted !== lastClockText) {
+          lastClockText = formatted;
+          liveClockEl.textContent = formatted;
+        }
       }
 
-      if (cdDays && cdHours && cdMins && cdSecs) {
-        const diff = Math.max(0, getNextBirthdayUTC(now) - now);
-        const totalSeconds = Math.floor(diff / 1000);
-
-        const days = Math.floor(totalSeconds / 86400);
-        const hours = Math.floor((totalSeconds % 86400) / 3600);
-        const mins = Math.floor((totalSeconds % 3600) / 60);
-        const secs = totalSeconds % 60;
-
-        cdDays.textContent = pad(days);
-        cdHours.textContent = pad(hours);
-        cdMins.textContent = pad(mins);
-        cdSecs.textContent = pad(secs);
+      const isPanelOpen = Boolean(identityPanel && identityPanel.classList.contains('is-active'));
+      if (!cdInitialized || (isPanelOpen && !document.hidden)) {
+        cdInitialized = true;
+        updateCountdown(now);
       }
+    }
+
+    if (identityPanel) {
+      const cdObs = new MutationObserver(() => {
+        if (identityPanel.classList.contains('is-active')) {
+          updateCountdown(Date.now());
+        }
+      });
+      cdObs.observe(identityPanel, { attributes: true, attributeFilter: ['class'] });
     }
 
     updateTimers();
@@ -314,6 +385,9 @@
     const panels = $$('.modal-panel');
     const triggers = $$('[data-modal]');
     const secretFrame = $('#secretFrame');
+    const bgAudio = $('#bgAudioPlayer');
+    const isMobileDevice = () =>
+      window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches;
 
     if (!backdrop || !sheet) return;
 
@@ -321,6 +395,10 @@
     let lastFocusedEl = null;
 
     function openModal(panelName) {
+      if (panelName === 'secret' && isMobileDevice()) {
+        return;
+      }
+
       const targetPanel = $(`#panel-${panelName}`);
       if (!targetPanel) return;
 
@@ -331,6 +409,7 @@
       targetPanel.classList.add('is-active');
 
       if (panelName === 'secret' && secretFrame && secretFrame.dataset.src) {
+        if (bgAudio && !bgAudio.paused) bgAudio.pause();
         secretFrame.src = secretFrame.dataset.src;
       }
       if (activePanelName === 'aim' && typeof window.stopAimSession === 'function') {
@@ -360,7 +439,7 @@
       backdrop.style.backgroundColor = '';
 
       if (activePanelName === 'secret' && secretFrame) {
-        secretFrame.src = '';
+        secretFrame.removeAttribute('src');
       }
       if (activePanelName === 'aim' && typeof window.stopAimSession === 'function') {
         window.stopAimSession();
@@ -527,6 +606,12 @@
       }
     ];
 
+    // Preload disc cover images so switching never hangs on stale texture
+    PERSONA_TRACKS.forEach((t) => {
+      const preloadImg = new Image();
+      preloadImg.src = t.cover;
+    });
+
     const barTitle = $('#barTrackTitle');
     const barArtist = $('#barTrackArtist');
     const barPlayBtn = $('#barPlayBtn');
@@ -592,6 +677,16 @@
       if (playerCard) playerCard.classList.toggle('is-vinyl-spinning', isPlaying);
     }
 
+    function forceDiscRepaint() {
+      [miniDisc, vinylDisc].forEach((disc) => {
+        if (!disc) return;
+        disc.classList.remove('is-spinning');
+        disc.style.animation = 'none';
+        void disc.offsetWidth;
+        disc.style.animation = '';
+      });
+    }
+
     function syncVolume(val) {
       const clamped = Math.min(1, Math.max(0, Number(val)));
       audio.volume = clamped;
@@ -605,20 +700,28 @@
       const track = PERSONA_TRACKS[currentIndex];
 
       isPlayPending = false;
-      audio.pause();
       loadedTrackIndex = -1;
+      try {
+        audio.pause();
+        if (audio.readyState > 0) audio.currentTime = 0;
+      } catch (_) {}
 
       if (barTitle) barTitle.textContent = track.title;
       if (barArtist) barArtist.textContent = track.artist;
       if (modalTitle) modalTitle.textContent = track.title;
       if (modalArtist) modalArtist.textContent = track.artist;
-      if (miniDiscArt) miniDiscArt.src = track.cover;
-      if (vinylCover) vinylCover.src = track.cover;
+      if (miniDiscArt && miniDiscArt.getAttribute('src') !== track.cover) {
+        miniDiscArt.src = track.cover;
+      }
+      if (vinylCover && vinylCover.getAttribute('src') !== track.cover) {
+        vinylCover.src = track.cover;
+      }
       if (seekSlider) seekSlider.value = '0';
       if (curTimeEl) curTimeEl.textContent = '0:00';
       if (durTimeEl) durTimeEl.textContent = '0:00';
 
       syncPlayState(false);
+      forceDiscRepaint();
       drawSpectrumFrame(false);
     }
 
@@ -737,17 +840,19 @@
         getSharedAudioContext();
 
         await audio.play();
-        isPlayPending = false;
 
         if (gen !== switchGen) {
-          audio.pause();
-          syncPlayState(false);
+          if (loadedTrackIndex !== currentIndex) {
+            try { audio.pause(); } catch (_) {}
+          }
           return;
         }
 
+        isPlayPending = false;
         syncPlayState(true);
         startSpectrumIfVisible();
       } catch (err) {
+        if (gen !== switchGen) return;
         isPlayPending = false;
         syncPlayState(false);
         if (err && err.name !== 'AbortError') {
@@ -799,6 +904,7 @@
 
     if (seekSlider) {
       seekSlider.addEventListener('input', () => {
+        if (loadedTrackIndex !== currentIndex) return;
         if (audio.duration) {
           audio.currentTime = (Number(seekSlider.value) / 100) * audio.duration;
         }
@@ -806,11 +912,26 @@
     }
 
     audio.addEventListener('timeupdate', () => {
+      if (loadedTrackIndex !== currentIndex) return;
       const cur = audio.currentTime || 0;
       const dur = audio.duration || 0;
       if (seekSlider) seekSlider.value = dur > 0 ? String((cur / dur) * 100) : '0';
       if (curTimeEl) curTimeEl.textContent = fmtTime(cur);
       if (durTimeEl) durTimeEl.textContent = fmtTime(dur);
+    });
+
+    audio.addEventListener('pause', () => {
+      if (audio.paused && !isPlayPending) syncPlayState(false);
+    });
+
+    audio.addEventListener('play', () => {
+      if (loadedTrackIndex !== currentIndex) {
+        try { audio.pause(); } catch (_) {}
+        syncPlayState(false);
+        return;
+      }
+      syncPlayState(true);
+      startSpectrumIfVisible();
     });
 
     audio.addEventListener('ended', () => {
@@ -1217,12 +1338,18 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const MAX_DPR = isLowSpec ? 1 : 1.5;
     let dpr = 1;
     let viewW = window.innerWidth;
     let viewH = window.innerHeight;
 
     function resizeCanvas() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (document.body.dataset.persona !== 'alt') {
+        canvas.width = 0;
+        canvas.height = 0;
+        return;
+      }
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
       viewW = window.innerWidth;
       viewH = window.innerHeight;
       canvas.width = Math.round(viewW * dpr);
@@ -1234,7 +1361,7 @@
     window.addEventListener('resize', resizeCanvas, { passive: true });
 
     const PALETTE = ['#ffd166', '#ff5ca8', '#72efdd', '#e0aaff', '#ffffff', '#ff85c0'];
-    const MAX_PARTICLES = 135;
+    const MAX_PARTICLES = isLowSpec ? 42 : 110;
     const particles = [];
 
     let rafId = null;
@@ -1305,7 +1432,7 @@
         });
       }
 
-      const count = isSuper ? 32 : 8;
+      const count = isSuper ? (isLowSpec ? 14 : 26) : (isLowSpec ? 5 : 8);
       for (let i = 0; i < count; i++) {
         const baseAngle = (Math.PI * 2 * i) / count;
         const angle = baseAngle + (Math.random() * 0.28 - 0.14);
@@ -1337,7 +1464,7 @@
     window.__spawnDipDownStorm = (originX, originY) => {
       spawnBurst(originX, originY, true);
 
-      const butterflyCount = 26;
+      const butterflyCount = isLowSpec ? 10 : 20;
       for (let i = 0; i < butterflyCount; i++) {
         const startX = viewW * (0.08 + Math.random() * 0.84);
         const startY = viewH * (0.35 + Math.random() * 0.62);
@@ -1360,7 +1487,8 @@
         });
       }
 
-      for (let i = 0; i < 36; i++) {
+      const showerCount = isLowSpec ? 14 : 28;
+      for (let i = 0; i < showerCount; i++) {
         pushParticle({
           type: i % 2 === 0 ? 'star' : 'heart',
           x: viewW * (0.06 + Math.random() * 0.88),
@@ -1552,12 +1680,15 @@
     }
 
     function ensureLoop() {
+      if (document.body.dataset.persona === 'alt' && (canvas.width === 0 || canvas.height === 0)) {
+        resizeCanvas();
+      }
       if (!rafId && document.body.dataset.persona === 'alt' && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
     }
 
-    if (hasFinePointer) {
+    if (hasFinePointer && !isLowSpec) {
       window.addEventListener(
         'pointermove',
         (e) => {
@@ -1626,10 +1757,13 @@
     window.addEventListener('pointercancel', releaseCast, { passive: true });
 
     const personaObserver = new MutationObserver(() => {
-      if (document.body.dataset.persona !== 'alt') {
+      if (document.body.dataset.persona === 'alt') {
+        resizeCanvas();
+      } else {
         isCharging = false;
         particles.length = 0;
-        ctx.clearRect(0, 0, viewW, viewH);
+        canvas.width = 0;
+        canvas.height = 0;
       }
     });
     personaObserver.observe(document.body, { attributes: true, attributeFilter: ['data-persona'] });
@@ -1933,6 +2067,8 @@
     avatarFrame.addEventListener('contextmenu', (e) => {
       if (document.body.dataset.persona === 'alt') e.preventDefault();
     });
+    avatarFrame.addEventListener('dragstart', (e) => e.preventDefault());
+    avatarFrame.addEventListener('selectstart', (e) => e.preventDefault());
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -1963,7 +2099,7 @@
       return { ctx, compressor: bus.compressor };
     }
 
-    const unlockEvents = ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'wheel'];
+    const unlockEvents = ['pointerdown', 'mousedown', 'touchstart', 'keydown'];
     const handleUnlock = () => {
       const ctx = getSharedAudioContext();
       if (ctx && ctx.state === 'running') {
