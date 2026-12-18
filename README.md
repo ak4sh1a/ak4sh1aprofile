@@ -82,6 +82,12 @@ To deploy updates: push changes to the repository (if Git-connected) or upload t
 - Featured background tracks belong to their respective artists (*Minor Falls* — Pepitos; *Someone Special* — tomatoism).
 - Source code is intended for portfolio showcase; please replace personal assets and branding if forking.
 
+- ## Preview
+
+| `ak4sh1a` (Dark) | `acacya` (Light / Mewni) |
+| :---: | :---: |
+| ![ak4sh1a dark theme](assets/preview-dark.png) | ![acacya light theme](assets/preview-light.png) |
+
 - ---
 
 Thanks for stopping by! If you found something interesting or spotted a bug, feel free to open an issue or reach out.
